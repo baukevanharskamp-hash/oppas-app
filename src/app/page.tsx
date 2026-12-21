@@ -1,19 +1,33 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Bell, CalendarHeart, ChevronRight, Clock3, Inbox, Plus, Settings2, Smartphone, Sparkles, UserCheck, Users, Zap } from "lucide-react";
 import { useApp, useRpc } from "@/components/AppProvider";
 import { Gate } from "@/components/Gate";
-import { Avatar, Empty, Page, Section, StatusBadge } from "@/components/ui";
+import { Avatar, Empty, IconButton, Page, Section, StatusBadge } from "@/components/ui";
 import { PushPrompt } from "@/components/Push";
-import { formatSlot, relativeDay, todayLocal } from "@/lib/domain/time";
+import { formatSlot, relativeDay, slotInstants, todayLocal } from "@/lib/domain/time";
 import type { Booking, RequestRow, Occurrence } from "@/lib/types";
-import { DEMO } from "@/lib/config";
 
 export default function Home() {
   return <Gate><Dashboard /></Gate>;
 }
 
 interface InboxItem { request: RequestRow; fit_count: number; total_count: number; over_budget: boolean; my_answer: string | null; proposed: boolean }
+
+function countdown(b: Booking): string {
+  const ms = slotInstants(b.date, b.start_time, b.end_time).start.getTime() - Date.now();
+  if (ms <= 0) return "nu bezig";
+  const h = Math.floor(ms / 3_600_000);
+  if (h < 1) return `over ${Math.max(1, Math.round(ms / 60_000))} min`;
+  if (h < 48) return `over ${h} uur`;
+  return `over ${Math.round(h / 24)} dagen`;
+}
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 6 ? "Goedenacht" : h < 12 ? "Goedemorgen" : h < 18 ? "Goedemiddag" : "Goedenavond";
+}
 
 function Dashboard() {
   const { me } = useApp();
@@ -27,42 +41,89 @@ function Dashboard() {
   }, []);
   if (!me) return null;
 
-  const upcoming = (bookings.data ?? []).filter((b) => b.date >= today && (b.status === "bevestigd" || b.status === "voorgesteld")).slice(0, 3);
+  const upcoming = (bookings.data ?? []).filter((b) => b.date >= today && (b.status === "bevestigd" || b.status === "voorgesteld")).slice(0, 4);
   const openReqs = (mine.data ?? []).filter((r) => r.status === "open" && r.occurrences?.some((o) => o.date >= today && o.status === "open"));
   const pendingKids = me.children.filter((c) => !c.approved);
   const todo = (inbox.data ?? []).filter((i) => i.proposed || !i.my_answer);
+  const [next, ...later] = upcoming;
+  const nextOther = next ? (next.role === "ouder" ? next.sitter : next.parent) : null;
 
   return (
-    <Page title={`Hoi ${me.first_name}`} subtitle={`${me.settings.wijk} · ${me.street}`} action={DEMO ? <Link href="/meldingen" className="chip text-xs">Meldingen</Link> : <Link href="/meldingen" className="chip text-xs">🔔</Link>}>
+    <Page title={me.first_name} subtitle={`${greeting()} · ${me.street}`}
+      action={<div className="flex items-center gap-2">
+        <IconButton href="/meldingen" label="Meldingen" dot={todo.length > 0 || pendingKids.length > 0}><Bell size={20} /></IconButton>
+        <Link href="/profiel" aria-label="Profiel" className="pressable"><Avatar name={me.first_name} url={me.photo_url} size={44} /></Link>
+      </div>}>
 
-      {pendingKids.map((c) => (
-        <Link key={c.minor_id} href="/profiel#kinderen" className="card block border-2 border-sun">
-          <strong>{c.first_name} wil oppassen.</strong> Keur het account goed en stel de eindtijden in →
-        </Link>
-      ))}
-      {me.is_admin && <Link href="/beheer" className="card flex items-center justify-between"><span><strong>Beheer</strong><span className="block text-sm text-ink-soft">Uitnodigingen, straten, meldingen, sms</span></span><span>›</span></Link>}
-      {!standalone && <Link href="/installeren" className="card block bg-sky text-sm"><strong>Zet de app op je beginscherm</strong> zodat meldingen goed aankomen. Op iPhone werken pushberichten alleen zo. →</Link>}
-      <PushPrompt />
-
-      {me.is_parent && (
-        <Link href="/verzoek/nieuw" className="flex items-center gap-4 rounded-3xl bg-coral p-5 text-white shadow-md active:scale-[.99]">
-          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/20 text-3xl">+</span>
-          <span><span className="block text-xl font-bold">Oppas vragen</span><span className="text-sm opacity-90">In drie tikken geregeld</span></span>
+      {/* Volgende afspraak als hero */}
+      {next && nextOther && (
+        <Link href="/afspraken" className="pressable grad-night relative block overflow-hidden rounded-[32px] p-6 text-white shadow-float">
+          <div className="absolute -right-10 -top-12 h-44 w-44 rounded-full bg-coral/60 blur-3xl" aria-hidden />
+          <div className="absolute -bottom-16 left-10 h-40 w-40 rounded-full bg-violet/50 blur-3xl" aria-hidden />
+          <div className="relative">
+            <div className="flex items-center justify-between">
+              <span className="badge bg-white/15 text-white backdrop-blur"><Clock3 size={13} /> {countdown(next)}</span>
+              {next.status === "voorgesteld" && <span className="badge bg-sun text-ink">Wacht op bevestiging</span>}
+            </div>
+            <p className="mt-5 text-[15px] font-semibold text-white/65">Volgende afspraak</p>
+            <p className="text-[34px] font-extrabold leading-none tracking-[-0.04em]">{relativeDay(next.date)}</p>
+            <p className="mt-1 text-xl font-bold text-white/90">{formatSlot(next.start_time, next.end_time)}</p>
+            <div className="mt-5 flex items-center gap-3 rounded-[20px] bg-white/10 p-3 backdrop-blur">
+              <Avatar name={nextOther.first_name} size={40} />
+              <span className="flex-1 text-[15px] font-semibold">{next.role === "ouder" ? `${next.sitter.first_name} past op` : next.role === "oppas" ? `Oppassen bij ${next.parent.first_name}` : `${next.sitter.first_name} past op bij ${next.parent.first_name}`}</span>
+              <ChevronRight size={20} className="text-white/60" />
+            </div>
+          </div>
         </Link>
       )}
 
+      {pendingKids.map((c) => (
+        <Link key={c.minor_id} href="/profiel#kinderen" className="pressable card flex items-center gap-4 border-sun/50 bg-sun/10">
+          <span className="icon-tile bg-sun text-ink"><UserCheck size={22} /></span>
+          <span className="flex-1"><span className="block font-bold">{c.first_name} wil oppassen</span><span className="text-sm text-ink-soft">Keur het account goed en stel eindtijden in</span></span>
+          <ChevronRight size={20} className="text-ink-soft" />
+        </Link>
+      ))}
+
+      {me.is_parent && !next && (
+        <Link href="/verzoek/nieuw" className="pressable grad relative flex items-center gap-4 overflow-hidden rounded-[32px] p-6 text-white shadow-[0_20px_40px_-18px_var(--coral)]">
+          <div className="absolute -right-6 -top-10 h-36 w-36 rounded-full bg-white/20 blur-2xl" aria-hidden />
+          <span className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-white/25 backdrop-blur"><Plus size={30} strokeWidth={2.6} /></span>
+          <span className="relative"><span className="block text-[22px] font-extrabold tracking-tight">Oppas vragen</span><span className="text-[15px] text-white/85">In drie tikken geregeld</span></span>
+        </Link>
+      )}
+
+      {/* Snelle tegels */}
+      <div className="grid grid-cols-2 gap-3">
+        {me.is_parent && next && <Tile href="/verzoek/nieuw" Icon={Plus} tone="bg-coral text-white" title="Oppas vragen" sub="In 3 tikken" />}
+        {me.is_sitter && <Tile href="/beschikbaarheid" Icon={Clock3} tone="bg-violet text-white" title="Mijn rooster" sub="Wanneer kun je?" />}
+        <Tile href="/afspraken" Icon={CalendarHeart} tone="bg-mint text-white" title="Afspraken" sub={`${upcoming.length} gepland`} />
+        {me.is_admin && <Tile href="/beheer" Icon={Settings2} tone="bg-ink text-bg" title="Beheer" sub="Leden & invites" />}
+        {!me.is_sitter && !me.is_admin && <Tile href="/profiel#kinderen" Icon={Users} tone="bg-sky text-white" title="Huishouden" sub="Uitnodigen" />}
+      </div>
+
+      {!standalone && (
+        <Link href="/installeren" className="pressable card flex items-center gap-4">
+          <span className="icon-tile bg-sky/12 text-sky"><Smartphone size={22} /></span>
+          <span className="flex-1 text-sm"><strong className="block text-[15px]">Zet de app op je beginscherm</strong><span className="text-ink-soft">Dan komen meldingen goed aan, ook op iPhone.</span></span>
+          <ChevronRight size={20} className="text-ink-soft" />
+        </Link>
+      )}
+      <PushPrompt />
+
       {me.is_sitter && (
-        <Section title="Verzoeken voor jou">
-          {inbox.loading ? null : todo.length === 0 ? <Empty>Geen nieuwe verzoeken. Je krijgt een melding als iemand je nodig heeft die bij je beschikbaarheid past.</Empty> :
+        <Section title="Verzoeken voor jou" action={todo.length > 0 ? <span className="badge bg-coral text-white">{todo.length} nieuw</span> : undefined}>
+          {inbox.loading ? <div className="skeleton h-24" /> : todo.length === 0 ? <Empty icon={<Inbox size={22} />}>Geen nieuwe verzoeken. Je krijgt een melding als iemand je nodig heeft die bij je beschikbaarheid past.</Empty> :
             todo.map((i) => (
-              <Link key={i.request.id} href={`/verzoek/${i.request.id}`} className="card flex gap-3">
-                <Avatar name={i.request.parent_first_name ?? "?"} />
-                <span className="flex-1">
-                  <span className="flex items-center gap-2 font-semibold">{relativeDay(i.request.start_date)} {formatSlot(i.request.start_time, i.request.end_time)}
-                    {i.request.is_urgent && <span className="badge bg-coral text-white">Spoed</span>}</span>
+              <Link key={i.request.id} href={`/verzoek/${i.request.id}`} className="pressable card flex gap-4">
+                <Avatar name={i.request.parent_first_name ?? "?"} size={50} />
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-2 font-bold">{relativeDay(i.request.start_date)} · {formatSlot(i.request.start_time, i.request.end_time)}
+                    {i.request.is_urgent && <span className="badge bg-coral text-white"><Zap size={12} />Spoed</span>}</span>
                   <span className="block text-sm text-ink-soft">{i.request.parent_first_name}, {i.request.street} · {i.request.children_count} {i.request.children_count === 1 ? "kind" : "kinderen"}
                     {i.request.kind === "wekelijks" ? ` · elke week (jij kunt ${i.fit_count}/${i.total_count})` : ""}</span>
-                  {i.proposed ? <span className="badge mt-1 bg-sun">Je bent gekozen, bevestig je?</span> : <span className="mt-1 block text-sm font-semibold text-coral">Kun jij? →</span>}
+                  {i.proposed ? <span className="badge mt-2 bg-sun/25 text-amber-700"><Sparkles size={12} />Je bent gekozen, bevestig je?</span>
+                    : <span className="mt-2 inline-flex items-center gap-1 text-sm font-bold text-coral">Kun jij? <ChevronRight size={16} /></span>}
                 </span>
               </Link>
             ))}
@@ -72,24 +133,25 @@ function Dashboard() {
       {me.is_parent && openReqs.length > 0 && (
         <Section title="Jouw open verzoeken">
           {openReqs.map((r) => (
-            <Link key={r.id} href={`/verzoek/${r.id}`} className="card flex items-center justify-between gap-3">
-              <span>
-                <span className="block font-semibold">{relativeDay(r.start_date)} {formatSlot(r.start_time, r.end_time)}{r.kind === "wekelijks" ? " · wekelijks" : ""}</span>
+            <Link key={r.id} href={`/verzoek/${r.id}`} className="pressable card flex items-center gap-4">
+              <span className={`icon-tile ${r.interest_count > 0 ? "bg-coral/12 text-coral" : "bg-card-2 text-ink-soft"}`}><Users size={22} /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-bold">{relativeDay(r.start_date)} · {formatSlot(r.start_time, r.end_time)}{r.kind === "wekelijks" ? " · wekelijks" : ""}</span>
                 <span className="text-sm text-ink-soft">{r.interest_count > 0 ? `${r.interest_count} ${r.interest_count === 1 ? "reactie" : "reacties"}, kies iemand` : r.matched_count > 0 ? `${r.matched_count} passende oppassers gevraagd` : "Nog niemand die past. Probeer een ander tijdstip of budget."}</span>
               </span>
-              {r.interest_count > 0 ? <span className="badge bg-coral text-white">{r.interest_count}</span> : <span>›</span>}
+              {r.interest_count > 0 ? <span className="flex h-8 min-w-8 items-center justify-center rounded-full bg-coral px-2 text-sm font-extrabold text-white">{r.interest_count}</span> : <ChevronRight size={20} className="text-ink-soft" />}
             </Link>
           ))}
         </Section>
       )}
 
-      <Section title="Komende afspraken">
-        {bookings.loading ? null : upcoming.length === 0 ? <Empty>Nog geen afspraken.</Empty> : upcoming.map((b) => {
+      <Section title={next ? "Daarna" : "Komende afspraken"} action={<Link href="/afspraken" className="text-sm font-bold text-coral">Alles</Link>}>
+        {bookings.loading ? <div className="skeleton h-20" /> : (next ? later : upcoming).length === 0 ? <Empty icon={<CalendarHeart size={22} />}>{next ? "Verder niets gepland." : "Nog geen afspraken."}</Empty> : (next ? later : upcoming).map((b) => {
           const other = b.role === "ouder" ? b.sitter : b.parent;
           return (
-            <Link key={b.id} href="/afspraken" className="card flex items-center gap-3">
+            <Link key={b.id} href="/afspraken" className="pressable card flex items-center gap-4 py-4">
               <Avatar name={other.first_name} />
-              <span className="flex-1"><span className="block font-semibold">{relativeDay(b.date)} {formatSlot(b.start_time, b.end_time)}</span>
+              <span className="min-w-0 flex-1"><span className="block font-bold">{relativeDay(b.date)} · {formatSlot(b.start_time, b.end_time)}</span>
                 <span className="text-sm text-ink-soft">{b.role === "ouder" ? `${b.sitter.first_name} past op` : b.role === "oppas" ? `Oppassen bij ${b.parent.first_name}` : `${b.sitter.first_name} past op bij ${b.parent.first_name}`}</span></span>
               <StatusBadge status={b.status} />
             </Link>
@@ -97,5 +159,14 @@ function Dashboard() {
         })}
       </Section>
     </Page>
+  );
+}
+
+function Tile({ href, Icon, tone, title, sub }: { href: string; Icon: React.ComponentType<{ size?: number }>; tone: string; title: string; sub: string }) {
+  return (
+    <Link href={href} className="pressable card flex flex-col gap-3 p-4">
+      <span className={`icon-tile ${tone}`}><Icon size={21} /></span>
+      <span><span className="block font-bold leading-tight">{title}</span><span className="text-[13px] text-ink-soft">{sub}</span></span>
+    </Link>
   );
 }

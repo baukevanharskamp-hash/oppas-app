@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { Check } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { Gate } from "@/components/Gate";
 import { Page } from "@/components/ui";
@@ -138,7 +139,7 @@ function Form() {
         </div>
       )}
 
-      <button className="btn-primary sticky bottom-20 w-full text-lg shadow-lg" disabled={!ready || busy} onClick={submit}>
+      <button className="btn-primary sticky bottom-28 z-20 w-full text-lg" disabled={!ready || busy} onClick={submit}>
         {busy ? "Versturen…" : ready ? `Vraag oppas voor ${formatDate(date!)}${weekly ? " (elke week)" : ""}` : "Kies dag, tijd en kinderen"}
       </button>
       <p className="text-center text-xs text-ink-soft">Alleen buren bij wie het past krijgen een melding. Je adres en nummer blijven privé tot je iemand kiest en die bevestigt.</p>
@@ -150,7 +151,7 @@ function Step({ n, title, done, children }: { n: number; title: string; done: bo
   return (
     <section className="card">
       <h2 className="mb-3 flex items-center gap-2 font-bold">
-        <span className={`flex h-7 w-7 items-center justify-center rounded-full text-sm ${done ? "bg-mint text-green-900" : "bg-ink text-white"}`}>{done ? "✓" : n}</span>{title}
+        <span className={`flex h-7 w-7 items-center justify-center rounded-full text-sm font-extrabold transition ${done ? "bg-mint text-white" : "bg-ink text-bg"}`}>{done ? <Check size={16} strokeWidth={3} /> : n}</span>{title}
       </h2>
       {children}
     </section>

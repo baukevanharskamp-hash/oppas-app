@@ -128,7 +128,7 @@ function Reports({ d }: { d: Overview }) {
   return (
     <>
       <Section title="Meldingen van leden" id="meldingen">
-        {d.reports.length === 0 ? <Empty>Geen meldingen. 🎉</Empty> : d.reports.map((r) => (
+        {d.reports.length === 0 ? <Empty>Geen meldingen.</Empty> : d.reports.map((r) => (
           <div key={r.id} className={`card space-y-1 text-sm ${!r.handled_at ? "border-2 border-coral" : ""}`}>
             <p className="text-ink-soft">{new Date(r.created_at).toLocaleString("nl-NL")} · van {r.reporter ?? "verwijderd account"}{r.target ? ` over ${r.target}` : ""}</p>
             <p>{r.reason}</p>
@@ -160,7 +160,7 @@ function Sms({ d }: { d: Overview }) {
     <Section title="Sms en instellingen">
       <div className="card space-y-3">
         <div><p className="text-sm text-ink-soft">Deze maand</p><p className="text-2xl font-bold">€{spent.toFixed(2).replace(".", ",")} <span className="text-base font-normal text-ink-soft">van €{lim.toFixed(2).replace(".", ",")} · {d.sms.count_this_month} sms</span></p>
-          <div className="mt-2 h-3 overflow-hidden rounded-full bg-surface"><div className="h-full bg-coral" style={{ width: `${Math.min(100, lim ? (spent / lim) * 100 : 0)}%` }} /></div></div>
+          <div className="mt-2 h-3 overflow-hidden rounded-full bg-surface"><div className="h-full grad rounded-full" style={{ width: `${Math.min(100, lim ? (spent / lim) * 100 : 0)}%` }} /></div></div>
         <label className="flex items-center justify-between"><span>Sms versturen</span><input type="checkbox" className="h-6 w-6 accent-coral" checked={on} onChange={(e) => setOn(e.target.checked)} /></label>
         <div className="grid grid-cols-2 gap-3">
           <label><span className="label">Maandlimiet (€)</span><input className="input" inputMode="decimal" value={limit} onChange={(e) => setLimit(e.target.value)} /></label>
@@ -180,7 +180,7 @@ function Feedback({ d }: { d: Overview }) {
     <Section title="Privé feedback van ouders">
       <p className="px-1 text-xs text-ink-soft">Alleen jij ziet dit. Gebruik het om problemen vroeg te zien, niet als rapportcijfer.</p>
       {d.feedback.length === 0 ? <Empty>Nog geen feedback.</Empty> : d.feedback.map((f, i) => (
-        <div key={i} className="card text-sm"><strong>{f.parent}</strong> over <strong>{f.sitter}</strong>: zou {f.would_ask_again ? "weer vragen ✓" : "liever niet weer vragen ✕"}{f.comment ? ` · “${f.comment}”` : ""}</div>
+        <div key={i} className="card text-sm"><strong>{f.parent}</strong> over <strong>{f.sitter}</strong>: zou {f.would_ask_again ? "weer vragen" : "liever niet weer vragen"}{f.comment ? ` · “${f.comment}”` : ""}</div>
       ))}
     </Section>
   );

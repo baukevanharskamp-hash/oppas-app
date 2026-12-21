@@ -125,16 +125,16 @@ function Notifications({ me }: { me: Me }) {
           {order.map((c, i) => (
             <li key={c} className="flex items-center gap-2 rounded-2xl border border-line p-2 pl-3">
               <span className="w-5 font-bold text-coral">{i + 1}</span><span className="flex-1">{CHANNEL_LABEL[c]}{c === "sms" && !me.settings.sms_enabled ? <span className="block text-xs text-ink-soft">Sms staat nu uit bij de beheerder</span> : null}</span>
-              <button className="h-11 w-11 rounded-xl border border-line disabled:opacity-30" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Omhoog">↑</button>
-              <button className="h-11 w-11 rounded-xl border border-line disabled:opacity-30" disabled={i === order.length - 1} onClick={() => move(i, 1)} aria-label="Omlaag">↓</button>
-              <button className="h-11 w-11 rounded-xl border border-line disabled:opacity-30" disabled={order.length === 1} onClick={() => setOrder(order.filter((x) => x !== c))} aria-label="Uitzetten">✕</button>
+              <button className="h-11 w-11 rounded-2xl border border-line bg-card disabled:opacity-30" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Omhoog">↑</button>
+              <button className="h-11 w-11 rounded-2xl border border-line bg-card disabled:opacity-30" disabled={i === order.length - 1} onClick={() => move(i, 1)} aria-label="Omlaag">↓</button>
+              <button className="h-11 w-11 rounded-2xl border border-line bg-card disabled:opacity-30" disabled={order.length === 1} onClick={() => setOrder(order.filter((x) => x !== c))} aria-label="Uitzetten">✕</button>
             </li>
           ))}
         </ol>
         {off.length > 0 && <div className="flex flex-wrap gap-2">{off.map((c) => <button key={c} className="chip" onClick={() => setOrder([...order, c])}>+ {CHANNEL_LABEL[c]}</button>)}</div>}
         <button className="btn-ink w-full" onClick={() => act(() => backend.call("set_contact_channels", { p_channels: order }), "Opgeslagen.")}>Voorkeur opslaan</button>
         <div className="rounded-2xl bg-surface p-3 text-sm">
-          {me.push_count > 0 ? <p>✓ Pushberichten staan aan op {me.push_count} {me.push_count === 1 ? "apparaat" : "apparaten"}.</p> :
+          {me.push_count > 0 ? <p className="font-semibold text-mint">Pushberichten staan aan op {me.push_count} {me.push_count === 1 ? "apparaat" : "apparaten"}.</p> :
             support === "ios-browser" ? <p>Op iPhone werken pushberichten alleen als je de app op je beginscherm zet. <Link className="underline" href="/installeren">Zo doe je dat</Link>.</p> :
             support === "none" ? <p>Deze browser ondersteunt geen pushberichten.</p> :
             <button className="btn-primary w-full" onClick={() => act(() => enablePush((fn, a) => backend.call(fn, a)), "Pushberichten staan aan.")}>Pushberichten aanzetten op dit apparaat</button>}

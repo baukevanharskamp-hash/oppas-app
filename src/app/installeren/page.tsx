@@ -13,8 +13,8 @@ export default function Installeren() {
   }, []);
   return (
     <Page title="Op je beginscherm" back="/">
-      {welkom && <div className="card bg-mint"><strong>Welkom in de buurtapp!</strong> Nog één ding: zet de app op je beginscherm, dan komen meldingen echt aan.</div>}
-      <div className="card bg-sun/30 text-sm"><strong>Waarom?</strong> Dan opent de app als een gewone app, en op iPhone werken pushberichten <em>alleen</em> als je de app via het beginscherm opent (iOS 16.4 of nieuwer).</div>
+      {welkom && <div className="card border-mint/30 bg-mint/12"><strong>Welkom in de buurtapp!</strong> Nog één ding: zet de app op je beginscherm, dan komen meldingen echt aan.</div>}
+      <div className="card border-sun/40 bg-sun/12 text-sm"><strong>Waarom?</strong> Dan opent de app als een gewone app, en op iPhone werken pushberichten <em>alleen</em> als je de app via het beginscherm opent (iOS 16.4 of nieuwer).</div>
 
       <section className={`card space-y-2 ${os === "ios" ? "ring-2 ring-coral" : ""}`}>
         <h2 className="text-lg font-bold">iPhone en iPad</h2>

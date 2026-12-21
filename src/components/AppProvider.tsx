@@ -109,8 +109,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       <div className="fixed inset-x-0 top-0 z-50 flex flex-col items-center gap-2 p-3 pointer-events-none" aria-live="polite">
         {toasts.map((t) => (
           <a key={t.id} href={t.url ?? undefined}
-            className={`pointer-events-auto w-full max-w-md rounded-2xl px-4 py-3 text-sm shadow-lg ${
-              t.tone === "error" ? "bg-red-600 text-white" : t.tone === "push" ? "bg-ink text-white" : "bg-white text-ink border border-line"}`}>
+            className={`pointer-events-auto w-full max-w-md animate-sheet rounded-[22px] px-4 py-3 text-sm font-semibold shadow-float backdrop-blur-2xl ${
+              t.tone === "error" ? "bg-red-600 text-white" : t.tone === "push" ? "bg-ink/90 text-bg" : "border border-line bg-[var(--glass)] text-ink"}`}>
             {t.tone === "push" && <span className="block text-xs opacity-70">Melding (demo)</span>}
             {t.text}
           </a>

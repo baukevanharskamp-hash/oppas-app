@@ -80,7 +80,7 @@ function Editor() {
   return (
     <Page title="Beschikbaarheid" back="/">
       <p className="px-1 text-sm text-ink-soft">Tik de momenten aan waarop je meestal kunt. Je krijgt alleen meldingen voor verzoeken die helemaal binnen deze tijden vallen.</p>
-      {limits && <p className="card bg-sky text-sm">Je ouder/verzorger heeft ingesteld: doordeweeks tot <strong>{limits.max_end_weekday.slice(0, 5)}</strong>, vrijdag en zaterdag tot <strong>{limits.max_end_weekend.slice(0, 5)}</strong>.</p>}
+      {limits && <p className="card border-sky/25 bg-sky/10 text-sm">Je ouder/verzorger heeft ingesteld: doordeweeks tot <strong>{limits.max_end_weekday.slice(0, 5)}</strong>, vrijdag en zaterdag tot <strong>{limits.max_end_weekend.slice(0, 5)}</strong>.</p>}
 
       <div className="card overflow-x-auto p-3">
         <table className="w-full border-separate border-spacing-1 text-center text-xs">
@@ -92,7 +92,7 @@ function Editor() {
                 {DAYS.map((d) => {
                   const v = grid[`${d}-${i}`];
                   return <td key={d}><button aria-label={`${weekdayName(d)} ${b.label}: ${v}`} aria-pressed={v === "aan"} onClick={() => toggle(d, i)}
-                    className={`h-11 w-full min-w-9 rounded-lg border ${v === "aan" ? "border-coral bg-coral text-white" : v === "deels" ? "border-coral bg-coral/25" : "border-line bg-surface"}`}>{v === "aan" ? "✓" : v === "deels" ? "½" : ""}</button></td>;
+                    className={`h-11 w-full min-w-9 rounded-xl border ${v === "aan" ? "border-transparent grad text-white shadow-card" : v === "deels" ? "border-coral bg-coral/25" : "border-line bg-surface"}`}>{v === "aan" ? "✓" : v === "deels" ? "½" : ""}</button></td>;
                 })}
               </tr>
             ))}

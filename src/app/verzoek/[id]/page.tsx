@@ -99,8 +99,8 @@ function OwnerView({ d }: { d: Detail }) {
                 <div key={s.sitter.id} className="card space-y-3">
                   <Link href={`/oppas/${s.sitter.id}`}><SitterSummary s={s.sitter} /></Link>
                   <div className="flex flex-wrap gap-2 text-xs">
-                    {r.kind === "wekelijks" && <span className="badge bg-sky">Kan op {can.length} van {s.total_count} datums</span>}
-                    {s.over_budget && <span className="badge bg-sun/60">Boven budget</span>}
+                    {r.kind === "wekelijks" && <span className="badge bg-sky/12 text-sky">Kan op {can.length} van {s.total_count} datums</span>}
+                    {s.over_budget && <span className="badge bg-sun/25 text-amber-700">Boven budget</span>}
                   </div>
                   {!already && canOpen.length > 0 && (
                     <button className="btn-primary w-full" onClick={() => act(() => backend.call("choose_sitter", { p_request: r.id, p_sitter: s.sitter.id, p_occurrence_ids: null }),
@@ -160,10 +160,10 @@ function SitterView({ d }: { d: Detail }) {
         <div><p className="font-semibold">{r.parent_first_name}</p><p className="text-sm text-ink-soft">{r.street} · huisnummer volgt na bevestiging</p></div>
         <span className="ml-auto"><ReportButton targetId={r.parent_id} /></span></div>
       <Summary d={d} />
-      {d.my_match?.over_budget && <p className="card bg-sun/30 text-sm">Je tarief is hoger dan het budget, maar de ouder wil je toch graag zien.</p>}
+      {d.my_match?.over_budget && <p className="card border-sun/40 bg-sun/12 text-sm">Je tarief is hoger dan het budget, maar de ouder wil je toch graag zien.</p>}
 
       {confirmed.length > 0 ? (
-        <div className="card bg-mint text-center"><p className="font-semibold">Je hebt bevestigd 🎉</p><Link href="/afspraken" className="underline">Bekijk de afspraak en contactgegevens</Link></div>
+        <div className="card border-mint/30 bg-mint/12 text-center"><p className="font-semibold">Je hebt bevestigd</p><Link href="/afspraken" className="underline">Bekijk de afspraak en contactgegevens</Link></div>
       ) : proposed.length > 0 ? (
         <div className="card space-y-3 border-2 border-sun">
           <p className="font-semibold">{r.parent_first_name} heeft jou gekozen{proposed.length > 1 ? ` voor ${proposed.length} datums` : ""}!</p>

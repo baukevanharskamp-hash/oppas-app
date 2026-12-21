@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { BellRing } from "lucide-react";
 import { DEMO, VAPID_PUBLIC_KEY } from "@/lib/config";
 import { useApp } from "./AppProvider";
 
@@ -42,8 +43,8 @@ export function PushPrompt() {
   if (support === "ios-browser") return null; // de beginscherm-uitleg staat al op de startpagina
   if (support === "none") return null;
   return (
-    <div className="card flex items-center gap-3 bg-mint">
-      <span className="text-2xl">🔔</span>
+    <div className="card flex items-center gap-3">
+      <span className="icon-tile bg-violet/12 text-violet"><BellRing size={22} /></span>
       <span className="flex-1 text-sm"><strong>Zet pushberichten aan</strong> zodat je een verzoek niet mist.</span>
       <button className="btn-ink min-h-11 px-4 text-sm" onClick={() => act(() => enablePush((fn, a) => backend.call(fn, a)).then((m) => m), "Meldingen staan aan.")}>Aanzetten</button>
     </div>

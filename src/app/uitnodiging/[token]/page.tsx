@@ -55,7 +55,7 @@ export default function InvitePage() {
       <Centered>
         <h1 className="text-2xl font-extrabold">Welkom bij {APP_NAME}</h1>
         <p className="text-ink-soft">Je bent uitgenodigd{inv.label ? ` (${inv.label})` : ""}. Vul je e-mailadres in; je krijgt een link om verder te gaan. Geen wachtwoord nodig.</p>
-        {sent ? <p className="card bg-mint">Check je mail en tik op de link. Je komt dan hier terug.</p> : <>
+        {sent ? <p className="card border-mint/30 bg-mint/12">Check je mail en tik op de link. Je komt dan hier terug.</p> : <>
           <input className="input" type="email" placeholder="jij@voorbeeld.nl" value={email} onChange={(e) => setEmail(e.target.value)} />
           <button className="btn-primary w-full" disabled={!email.includes("@") || busy} onClick={async () => {
             setBusy(true);
@@ -154,12 +154,12 @@ export default function InvitePage() {
           {channels.map((c, i) => (
             <div key={c} className="card flex items-center gap-2"><span className="w-5 font-bold text-coral">{i + 1}</span>
               <span className="flex-1">{c === "push" ? "Pushbericht" : c === "email" ? "E-mail" : "Sms"}</span>
-              <button className="h-11 w-11 rounded-xl border border-line disabled:opacity-30" disabled={i === 0} aria-label="Omhoog"
+              <button className="h-11 w-11 rounded-2xl border border-line bg-card disabled:opacity-30" disabled={i === 0} aria-label="Omhoog"
                 onClick={() => { const o = [...channels]; [o[i - 1], o[i]] = [o[i], o[i - 1]]; setChannels(o); }}>↑</button>
             </div>
           ))}
           {pushSupport() === "ok" && <button className="btn-ink w-full" onClick={async () => { try { toast(await enablePush((fn, a) => backend.call(fn, a))); } catch (e) { toast(errorMessage(e), "error"); } }}>Pushberichten aanzetten</button>}
-          {pushSupport() === "ios-browser" && <p className="card bg-sky text-sm">Op iPhone: zet de app eerst op je beginscherm (Deel → Zet op beginscherm), open hem daar en zet dan pushberichten aan bij Profiel.</p>}
+          {pushSupport() === "ios-browser" && <p className="card border-sky/25 bg-sky/10 text-sm">Op iPhone: zet de app eerst op je beginscherm (Deel → Zet op beginscherm), open hem daar en zet dan pushberichten aan bij Profiel.</p>}
           <button className="btn-primary w-full" onClick={async () => {
             try { await backend.call("set_contact_channels", { p_channels: channels }); } catch { /* */ }
             await refresh();

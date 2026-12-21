@@ -22,9 +22,9 @@ function List() {
   const list = tab === "komend" ? upcoming : past;
   return (
     <Page title="Afspraken">
-      <div className="grid grid-cols-2 gap-1 rounded-2xl bg-white p-1">
+      <div className="grid grid-cols-2 gap-1 rounded-full bg-ink/6 p-1">
         {(["komend", "geweest"] as const).map((t) => (
-          <button key={t} className={`min-h-11 rounded-xl font-semibold ${tab === t ? "bg-ink text-white" : "text-ink-soft"}`} onClick={() => setTab(t)}>
+          <button key={t} className={`min-h-11 rounded-full font-bold transition ${tab === t ? "bg-card text-ink shadow-card" : "text-ink-soft"}`} onClick={() => setTab(t)}>
             {t === "komend" ? `Komend (${upcoming.length})` : `Geweest (${past.length})`}
           </button>
         ))}
@@ -52,7 +52,7 @@ function BookingCard({ b }: { b: Booking }) {
         <StatusBadge status={b.status} />
       </div>
 
-      {b.role === "meekijker" && <p className="rounded-2xl bg-sky p-3 text-sm">Je kijkt mee als ouder van {b.sitter.first_name}. Je kunt deze afspraak annuleren.</p>}
+      {b.role === "meekijker" && <p className="rounded-2xl bg-sky/10 p-3 text-sm">Je kijkt mee als ouder van {b.sitter.first_name}. Je kunt deze afspraak annuleren.</p>}
 
       <div className="flex items-center gap-3">
         <Avatar name={other.first_name} />
@@ -82,7 +82,7 @@ function BookingCard({ b }: { b: Booking }) {
       <div className="flex flex-wrap items-center gap-3">
         {live && b.date >= today && <button className="text-sm font-medium text-red-700 underline" onClick={() => setCancel(true)}>Annuleren</button>}
         {b.role === "ouder" && b.status === "afgerond" && !b.has_feedback && <button className="btn-ink min-h-10 px-4 text-sm" onClick={() => setFb(true)}>Hoe ging het?</button>}
-        {b.role === "ouder" && b.has_feedback && <span className="text-sm text-ink-soft">✓ Feedback gegeven</span>}
+        {b.role === "ouder" && b.has_feedback && <span className="badge bg-mint/14 text-mint">Feedback gegeven</span>}
         <span className="ml-auto"><ReportButton targetId={other.id} bookingId={b.id} /></span>
       </div>
 
@@ -118,7 +118,7 @@ function Bijdrage({ bookings }: { bookings: Booking[] }) {
   if (hidden || !first || !BIJDRAGE_URL) return null;
   const close = () => { try { localStorage.setItem("bijdrage-gezien", "1"); } catch { /* */ } setHidden(true); };
   return (
-    <div className="card space-y-2 bg-sun/30 text-sm">
+    <div className="card space-y-2 border-sun/40 bg-sun/12 text-sm">
       <p>{BIJDRAGE_TEKST}</p>
       <div className="flex gap-2">
         <a className="btn-primary flex-1" href={BIJDRAGE_URL} target="_blank" rel="noopener noreferrer" onClick={close}>Bijdragen</a>

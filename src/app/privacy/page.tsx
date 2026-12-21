@@ -1,12 +1,10 @@
-import Link from "next/link";
+import { Page } from "@/components/ui";
 
 export const metadata = { title: "Privacy · Oppassen in de Boefjeswijk" };
 
 export default function Privacy() {
   return (
-    <div className="mx-auto max-w-xl space-y-4 px-4 py-6 pb-28">
-      <Link href="/" className="text-sm underline">‹ Terug</Link>
-      <h1 className="text-2xl font-bold">Privacy in gewone taal</h1>
+    <Page title="Privacy in gewone taal" back="/">
       <div className="card space-y-3 text-[15px]">
         <p><strong>Wie zijn wij?</strong> Een buurtinitiatief zonder winstoogmerk. Een buurtgenoot beheert de app. Er zijn geen advertenties, geen trackers en geen analytics van andere bedrijven.</p>
         <p><strong>Wat bewaren we?</strong> Je voornaam, achternaam, geboortedatum, straat, huisnummer, telefoon, e-mail, je rol, je beschikbaarheid, je verzoeken en afspraken, en welke meldingen we je stuurden.</p>
@@ -16,6 +14,6 @@ export default function Privacy() {
         <p><strong>Waar staat het?</strong> In een database in de EU (Supabase, regio Frankfurt of vergelijkbaar). E-mail gaat via Resend, sms via een Europese sms-dienst; die krijgen alleen je e-mailadres of nummer en de tekst van het bericht.</p>
         <p><strong>Jouw rechten.</strong> Bij Profiel kun je al je gegevens downloaden en je account verwijderen. Dan is alles weg, behalve wat we wettelijk moeten bewaren (niets, in deze app). Vragen? Stuur de beheerder een bericht via de meldknop.</p>
       </div>
-    </div>
+    </Page>
   );
 }

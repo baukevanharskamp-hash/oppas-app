@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Page } from "@/components/ui";
 
 export const metadata = { title: "Huisregels · Oppassen in de Boefjeswijk" };
 
@@ -13,13 +13,11 @@ const RULES = [
 
 export default function Huisregels() {
   return (
-    <div className="mx-auto max-w-xl space-y-4 px-4 py-6 pb-28">
-      <Link href="/" className="text-sm underline">‹ Terug</Link>
-      <h1 className="text-2xl font-bold">Huisregels</h1>
+    <Page title="Huisregels" back="/">
       {RULES.map(([t, b], i) => (
-        <div key={t} className="card flex gap-3"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-coral font-bold text-white">{i + 1}</span>
+        <div key={t} className="card flex gap-3"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-2xl grad font-extrabold text-white">{i + 1}</span>
           <div><p className="font-semibold">{t}</p><p className="text-sm text-ink-soft">{b}</p></div></div>
       ))}
-    </div>
+    </Page>
   );
 }
