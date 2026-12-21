@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Check } from "lucide-react";
+import { TaskPicker } from "@/components/Tasks";
 import { useApp } from "@/components/AppProvider";
 import { Gate } from "@/components/Gate";
 import { Page } from "@/components/ui";
@@ -38,6 +39,7 @@ function Form() {
   const [escalate, setEscalate] = useState("60");
   const [urgentManual, setUrgentManual] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
+  const [tasks, setTasks] = useState<string[]>([]);
 
   if (!me?.is_parent) return <Page title="Oppas vragen" back="/"><p>Alleen ouders kunnen een oppas vragen. Zet de rol &quot;ouder&quot; aan in je profiel.</p></Page>;
 
@@ -58,7 +60,7 @@ function Form() {
       p_start_time: slot!.start, p_end_time: slot!.end, p_budget: budget ? Number(budget.replace(",", ".")) : null,
       p_allow_over_budget: allowOver, p_children_count: kids,
       p_children_ages: ages.split(/[,\s]+/).map((x) => parseInt(x)).filter((x) => !isNaN(x) && x >= 0 && x < 18),
-      p_min_age: Number(minAge) || 12, p_note: note, p_is_urgent: urgent, p_escalate_after: Number(escalate) || 60,
+      p_min_age: Number(minAge) || 12, p_note: note, p_is_urgent: urgent, p_escalate_after: Number(escalate) || 60, p_tasks: tasks,
     }), "Verzoek verstuurd naar passende oppassers.");
     setBusy(false);
     if (id) router.push(`/verzoek/${id}`);
@@ -112,6 +114,10 @@ function Form() {
         <div className="flex gap-2">
           {[1, 2, 3, 4].map((n) => <button key={n} className={`${kids === n ? "chip-on" : "chip"} flex-1`} onClick={() => setKids(n)}>{n}{n === 4 ? "+" : ""}</button>)}
         </div>
+      </Step>
+
+      <Step n={4} title="Wat doet de oppas? (optioneel)" done={tasks.length > 0}>
+        <TaskPicker value={tasks} onChange={setTasks} />
       </Step>
 
       <button className="w-full text-left text-sm font-medium text-ink-soft underline" onClick={() => setMore(!more)}>

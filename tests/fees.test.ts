@@ -30,14 +30,15 @@ describe("bijdrage na bevestigde afspraak", () => {
   }
   const booking = async (uid: string, id: string) => (await ctx.as<Row[]>(uid, "my_bookings")).find((b) => b.request_id === id)!;
 
-  test("contact meteen zichtbaar; melding noemt de bijdrage; verzoek met vaste code van 5 cijfers", async () => {
+  test("contact pas na afronden (op bunq.me tikken); melding noemt de bijdrage; code van 5 cijfers", async () => {
     const id = await requestWithResponse();
     expect(await ctx.as(ID.joost, "fee_request", { p_request: id })).toBeNull(); // nog geen afspraak: niets over betalen
     await ctx.as(ID.joost, "choose_sitter", { p_request: id, p_sitter: ID.noor, p_occurrence_ids: null });
     await ctx.as(ID.noor, "confirm_bookings", { p_request: id });
     await ctx.engine.processEvents(zonedToUtc(todayLocal(), "12:00"));
-    expect((await booking(ID.joost, id)).sitter.phone).toBeTruthy();
-    expect((await booking(ID.noor, id)).parent.house_number).toBeTruthy();
+    expect((await booking(ID.joost, id)).sitter.phone ?? null).toBeNull();
+    expect((await booking(ID.noor, id)).parent.house_number ?? null).toBeNull();
+    expect((await booking(ID.joost, id)).unlocked).toBe(false);
     const n = await ctx.db.query<Row>("select body from notification_log where user_id = $1 and kind = 'bevestigd'", [ID.joost]);
     expect(n.rows[0].body).toMatch(/winstoogmerk/);
 
@@ -46,8 +47,15 @@ describe("bijdrage na bevestigde afspraak", () => {
     expect([Number(f.amount), f.bunq_me, f.first_name, f.opened, f.paid]).toEqual([1, "BaukeTest", "Joost", false, false]);
     expect((await ctx.as<Row>(ID.joost, "fee_request", { p_request: id })).code).toBe(f.code); // zelfde code bij opnieuw openen
     expect(await ctx.as(ID.noor, "fee_request", { p_request: id })).toBeNull(); // oppas krijgt geen verzoek
+    await ctx.as(ID.noor, "fee_opened", { p_request: id }); // de oppas kan het niet voor de ouder doen
+    expect((await booking(ID.noor, id)).parent.house_number ?? null).toBeNull();
     await ctx.as(ID.joost, "fee_opened", { p_request: id });
     expect((await ctx.as<Row>(ID.joost, "fee_request", { p_request: id })).opened).toBe(true);
+    expect((await booking(ID.joost, id)).sitter.phone).toBeTruthy();
+    expect((await booking(ID.noor, id)).parent.house_number).toBeTruthy();
+    await ctx.engine.processEvents(zonedToUtc(todayLocal(), "12:00"));
+    const s = await ctx.db.query<Row>("select 1 from notification_log where user_id = $1 and kind = 'contact_open'", [ID.noor]);
+    expect(s.rows.length).toBeGreaterThan(0);
   });
 
   test("beheerder zoekt de code op en vinkt af; anderen kunnen dat niet; eigen afspraken van de beheerder gratis", async () => {

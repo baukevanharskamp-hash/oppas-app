@@ -4,6 +4,8 @@ import { freshDb } from "./pg";
 
 export async function setup() {
   const db = await freshDb();
+  // De bijdrage staat in de meeste tests uit (contact meteen open); tests/fees.test.ts zet hem aan.
+  await db.query("update app_settings set bunq_me = ''");
   const rpc = new PgliteRpc(db);
   await rpc.loadSignatures();
   const sent: { channel: string; to: string; title: string }[] = [];

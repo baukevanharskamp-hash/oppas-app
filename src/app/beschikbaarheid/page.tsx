@@ -124,11 +124,11 @@ function NotMoments({ rules }: { rules: Rule[] }) {
         <div key={i} className="card flex items-center justify-between"><span>Elke {weekdayName(r.weekday)} {r.start_time.slice(0, 5)}–{r.end_time.slice(0, 5)}</span>
           <button className="text-sm underline" onClick={() => save(plain.filter((_, j) => j !== i))}>Weg</button></div>
       ))}
-      <div className="card grid grid-cols-3 gap-2">
-        <select className="input col-span-3" value={wd} onChange={(e) => setWd(Number(e.target.value))}>{DAYS.map((d) => <option key={d} value={d}>Elke {weekdayName(d)}</option>)}</select>
-        <input type="time" className="input" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="Van" />
-        <input type="time" className="input" value={to} onChange={(e) => setTo(e.target.value)} aria-label="Tot" />
-        <button className="btn-ink" onClick={() => save([...plain, { weekday: wd, start_time: from, end_time: to }])}>Voeg toe</button>
+      <div className="card grid grid-cols-2 gap-2">
+        <select className="input col-span-2" value={wd} onChange={(e) => setWd(Number(e.target.value))}>{DAYS.map((d) => <option key={d} value={d}>Elke {weekdayName(d)}</option>)}</select>
+        <label className="min-w-0 text-sm">Van<input type="time" className="input mt-1" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+        <label className="min-w-0 text-sm">Tot<input type="time" className="input mt-1" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+        <button className="btn-ink col-span-2" onClick={() => save([...plain, { weekday: wd, start_time: from, end_time: to }])}>Toevoegen</button>
       </div>
     </Section>
   );
@@ -150,8 +150,8 @@ function Holidays({ exceptions }: { exceptions: Ex[] }) {
         </div>
       ))}
       <div className="card grid grid-cols-2 gap-2">
-        <label className="text-sm">Van<input type="date" className="input mt-1" min={today} value={from} onChange={(e) => { setFrom(e.target.value); if (to < e.target.value) setTo(e.target.value); }} /></label>
-        <label className="text-sm">T/m<input type="date" className="input mt-1" min={from} value={to} onChange={(e) => setTo(e.target.value)} /></label>
+        <label className="min-w-0 text-sm">Van<input type="date" className="input mt-1" min={today} value={from} onChange={(e) => { setFrom(e.target.value); if (to < e.target.value) setTo(e.target.value); }} /></label>
+        <label className="min-w-0 text-sm">T/m<input type="date" className="input mt-1" min={from} value={to} onChange={(e) => setTo(e.target.value)} /></label>
         <input className="input col-span-2" placeholder="Reden (optioneel), bv. vakantie" value={reason} onChange={(e) => setReason(e.target.value)} />
         <button className="btn-ink col-span-2" onClick={() => act(() => backend.call("add_exception", { p_start: from, p_end: to, p_reason: reason }), "Afwezigheid toegevoegd.")}>Toevoegen</button>
       </div>

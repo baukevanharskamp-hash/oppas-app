@@ -179,8 +179,8 @@ export function tourSlides(me: Me, mode?: "ouder" | "oppas"): Slide[] {
   if (parent) out.push(
     { key: "vragen", title: "Oppas vragen in drie tikken", bg: "grad", text: "Kies een dag, een tijdvak en het aantal kinderen. Wekelijks terugkerend kan ook, en bij spoed vinken we dat aan.", art: ART.vragen },
     { key: "matching", title: "Alleen wie echt kan, krijgt een seintje", bg: "bg-violet", text: "De app kijkt naar ieders rooster, leeftijd, tarief en eindtijden. Buren die niet passen, worden niet lastiggevallen.", art: ART.matching },
-    { key: "kiezen", title: "Kies uit de reacties", bg: "bg-sun", text: "Je ziet wie kan, met ervaring en tarief. Jij kiest, de oppas bevestigt.", art: ART.kiezen },
-    { key: "contact", title: "Pas na bevestigen: nummer en adres", bg: "bg-mint", text: "Dan kun je direct bellen of appen. Tot die tijd blijven telefoon, achternaam en huisnummer privé.", art: ART.contact },
+    { key: "kiezen", title: "Kies uit de reacties", bg: "bg-sun", text: "Je ziet de reacties één voor één, beste match eerst, met ervaring en tarief. Jij kiest, de oppas bevestigt.", art: ART.kiezen },
+    { key: "contact", title: "Afronden, dan nummer en adres", bg: "bg-mint", text: "Bevestigt de oppas, dan rond je de afspraak af. Daarna zie je nummer en adres en kun je in de app chatten. Tot die tijd blijft alles privé.", art: ART.contact },
     { key: "betalen", title: "Uren bevestigen, zelf betalen", bg: "grad", text: "Na afloop zien jullie allebei dezelfde uren en hetzelfde bedrag. Betalen doe je rechtstreeks aan de oppas.", art: ART.betalen },
   );
   if (sitter) out.push(

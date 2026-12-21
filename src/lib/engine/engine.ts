@@ -199,31 +199,73 @@ export class Engine {
     await this.sendDue(now);
   }
 
+  /** Matching draaien en de passende oppassers een seintje geven.
+   *  Spoedoproep (anyTime): ook buiten het rooster, alleen wie nog geen bericht had, één keer, zonder spoedregel. */
+  private async matchAndNotify(requestId: string, now: Date, kind: string, anyTime = false) {
+    const ctx = await this.svc<Json>("svc_matching_context", { p_request: requestId });
+    if (!ctx?.request) return;
+    const r = ctx.request;
+    const req: MatchRequest = {
+      id: r.id, household_id: r.household_id, start_time: r.start_time, end_time: r.end_time,
+      budget_per_hour: r.budget_per_hour == null ? null : Number(r.budget_per_hour),
+      allow_over_budget: r.allow_over_budget, min_sitter_age: r.min_sitter_age,
+    };
+    const occ: Occurrence[] = (ctx.occurrences ?? []).map((o: Json) => ({ id: o.id, date: o.date }));
+    const cands: Candidate[] = (ctx.candidates ?? []).map((c: Json) => ({ ...c, hourly_rate: Number(c.hourly_rate) }));
+    const already = new Set<string>(ctx.matched ?? []);
+    const matches = matchRequest(req, occ, cands, { anyTime }).filter((m) => !anyTime || !already.has(m.sitter_id));
+    await this.svc("svc_save_matches", { p_request: r.id, p_matches: matches });
+    const parent = (await this.recipients([r.parent_id])).get(r.parent_id);
+    const rr = { ...r, parent_first_name: parent?.first_name };
+    if (anyTime) {
+      await this.svc("svc_boost_reached", { p_request: r.id, p_n: matches.length });
+      await this.notify(matches.map((m) => m.sitter_id), msg.spoedoproep(rr), { requestId: r.id, dedupe: `spoedoproep:${r.id}` }, now);
+      return;
+    }
+    const held = new Set<string>(ctx.held_sitters ?? []);
+    const hold = Number(ctx.priority_minutes ?? 0);
+    for (const m of matches) {
+      const message = kind === "nieuw" ? msg.nieuwVerzoek(rr, m.fit_occurrence_ids.length, m.total_count)
+        : msg.verzoekGewijzigd(rr, m.fit_occurrence_ids.length, m.total_count);
+      await this.notify([m.sitter_id], message, {
+        urgent: r.is_urgent, escalateAfterMinutes: r.escalate_after_minutes, requestId: r.id,
+        dedupe: `${kind}:${r.id}`, delayMinutes: held.has(m.sitter_id) && hold > 0 ? hold : 0,
+      }, now);
+    }
+  }
+
   private async handle(type: string, p: Json, now: Date) {
     switch (type) {
       case "request_created": {
-        const ctx = await this.svc<Json>("svc_matching_context", { p_request: p.request_id });
-        if (!ctx?.request) return;
+        await this.matchAndNotify(p.request_id, now, "nieuw");
+        return;
+      }
+      case "request_changed": {
+        if (p.retimed) { await this.matchAndNotify(p.request_id, now, `gewijzigd:${p.at}`); return; }
+        const ctx = await this.svc<Json>("svc_booking_context", { p_request: p.request_id, p_booking: null });
         const r = ctx.request;
-        const req: MatchRequest = {
-          id: r.id, household_id: r.household_id, start_time: r.start_time, end_time: r.end_time,
-          budget_per_hour: r.budget_per_hour == null ? null : Number(r.budget_per_hour),
-          allow_over_budget: r.allow_over_budget, min_sitter_age: r.min_sitter_age,
-        };
-        const occ: Occurrence[] = (ctx.occurrences ?? []).map((o: Json) => ({ id: o.id, date: o.date }));
-        const cands: Candidate[] = (ctx.candidates ?? []).map((c: Json) => ({ ...c, hourly_rate: Number(c.hourly_rate) }));
-        const matches = matchRequest(req, occ, cands);
-        await this.svc("svc_save_matches", { p_request: r.id, p_matches: matches });
-        const parent = (await this.recipients([r.parent_id])).get(r.parent_id);
-        const rr = { ...r, parent_first_name: parent?.first_name };
-        const held = new Set<string>(ctx.held_sitters ?? []);
-        const hold = Number(ctx.priority_minutes ?? 0);
-        for (const m of matches) {
-          await this.notify([m.sitter_id], msg.nieuwVerzoek(rr, m.fit_occurrence_ids.length, m.total_count), {
-            urgent: r.is_urgent, escalateAfterMinutes: r.escalate_after_minutes, requestId: r.id,
-            dedupe: `nieuw:${r.id}`, delayMinutes: held.has(m.sitter_id) && hold > 0 ? hold : 0,
-          }, now);
-        }
+        const declined = new Set<string>(ctx.declined ?? []);
+        const ids = (p.previous as string[]).filter((id) => !declined.has(id));
+        await this.notify(ids, msg.verzoekAangepast(r), { requestId: r.id, dedupe: `aangepast:${r.id}:${p.at}` }, now);
+        return;
+      }
+      case "request_boost": {
+        await this.matchAndNotify(p.request_id, now, "spoedoproep", true);
+        return;
+      }
+      case "contact_open": {
+        const ctx = await this.svc<Json>("svc_booking_context", { p_request: p.request_id, p_booking: null });
+        const r = ctx.request;
+        const sitters = [...new Set((ctx.bookings as Json[]).filter((b) => b.status === "bevestigd" || b.status === "afgerond").map((b) => b.sitter_id as string))];
+        await this.notify(sitters, msg.contactOpen(r), { requestId: r.id, dedupe: `contact_open:${r.id}` }, now);
+        return;
+      }
+      case "chat_message": {
+        const names = (await this.recipients([p.from])).get(p.from);
+        const bucket = Math.floor(now.getTime() / 600000); // hooguit één seintje per 10 minuten per gesprek
+        await this.notify([p.to], msg.chatBericht(names?.first_name ?? "De ander", p.booking_id), {
+          bookingId: p.booking_id, dedupe: `chat:${p.request_id}:${p.to}:${bucket}`,
+        }, now);
         return;
       }
       case "response_given": {

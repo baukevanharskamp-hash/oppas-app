@@ -147,6 +147,15 @@ function Notifications({ me }: { me: Me }) {
             support === "none" ? <p>Deze browser ondersteunt geen pushberichten.</p> :
             <button className="btn-primary w-full" onClick={() => act(() => enablePush((fn, a) => backend.call(fn, a)), "Pushberichten staan aan.")}>Pushberichten aanzetten op dit apparaat</button>}
         </div>
+        <details className="rounded-2xl border border-line p-3 text-sm">
+          <summary className="cursor-pointer font-semibold">Zet de app op je beginscherm</summary>
+          <p className="mt-2 text-ink-soft">Dan opent hij als een gewone app en komen meldingen goed aan. Op iPhone werken pushberichten alleen zo.</p>
+          <p className="mt-2 font-semibold">iPhone en iPad</p>
+          <ol className="list-decimal space-y-0.5 pl-5"><li>Open de app in Safari.</li><li>Tik op Deel (vierkantje met pijl omhoog).</li><li>Kies Zet op beginscherm en tik op Voeg toe.</li><li>Open de app vanaf je beginscherm en zet hierboven pushberichten aan.</li></ol>
+          <p className="mt-2 font-semibold">Android</p>
+          <ol className="list-decimal space-y-0.5 pl-5"><li>Open de app in Chrome.</li><li>Tik op ⋮ rechtsboven.</li><li>Kies App installeren of Toevoegen aan startscherm.</li></ol>
+          <Link className="mt-2 inline-block underline" href="/installeren">Uitgebreide uitleg</Link>
+        </details>
         {!me.email && order.includes("email") && <p className="text-sm text-red-700">Vul je e-mailadres in om e-mail te kunnen krijgen.</p>}
         {!me.phone && order.includes("sms") && <p className="text-sm text-red-700">Vul je telefoonnummer in om sms te kunnen krijgen.</p>}
         <Link className="block text-center text-sm underline" href="/meldingen">Bekijk je recente meldingen</Link>

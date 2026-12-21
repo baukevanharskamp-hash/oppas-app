@@ -73,21 +73,20 @@ interface FeeReq { amount: number; bunq_me: string; code: string; first_name: st
 
 /** Afspraak staat: vriendelijk betaalverzoek voor de onkosten van de app. Contact is al zichtbaar. */
 export function FeeRequestCard({ requestId, sitter }: { requestId: string; sitter: string }) {
-  const { backend } = useApp();
+  const { backend, refresh } = useApp();
   const q = useRpc<FeeReq | null>("fee_request", { p_request: requestId });
   const [opened, setOpened] = useState(false);
   const f = q.data;
   if (!f) return null;
-  if (f.paid) return null;
-  const done = opened || f.opened;
+  if (f.paid || f.opened) return null;
   const link = bunqLink(f.bunq_me, Number(f.amount), `Oppas-app ${f.first_name} ${f.code}`);
-  if (done) return <p className="flex items-center gap-2 text-sm text-ink-soft"><Heart size={16} className="text-tomato" />Dank je wel voor je bijdrage aan de app! <a className="underline" href={link} target="_blank" rel="noopener noreferrer">Nog niet betaald?</a></p>;
+  if (opened) return <p className="flex items-center gap-2 text-sm text-ink-soft"><Heart size={16} className="text-tomato" />Dank je wel voor je bijdrage aan de app!</p>;
   return (
     <div className="space-y-2 rounded-[16px] border-2 border-ink bg-sun/20 p-3">
       <p className="font-display font-extrabold">Top, {sitter} komt oppassen!</p>
-      <p className="text-sm">Voor deze dienst vragen we een bijdrage van {eur(Number(f.amount))}. Betalen gaat met één tik via bunq.me (iDEAL kan ook). De oppas zelf betaal je gewoon onderling.</p>
+      <p className="text-sm">Rond de afspraak af met een bijdrage van {eur(Number(f.amount))} voor de app. Daarna zien jullie elkaars nummer en adres en kunnen jullie chatten. Betalen gaat met één tik via bunq.me (iDEAL kan ook). De oppas zelf betaal je gewoon onderling.</p>
       <a className="btn-primary w-full" href={link} target="_blank" rel="noopener noreferrer"
-        onClick={() => { setOpened(true); backend.call("fee_opened", { p_request: requestId }).catch(() => {}); }}>Betaal {eur(Number(f.amount))} via bunq.me</a>
+        onClick={() => { setOpened(true); backend.call("fee_opened", { p_request: requestId }).then(() => refresh()).catch(() => {}); }}>Afronden: {eur(Number(f.amount))} via bunq.me</a>
       <p className="text-xs text-ink-soft">Deze app is gemaakt door een buurtgenoot, zonder winstoogmerk. De bijdrage dekt alleen de onkosten, zoals hosting en aanpassingen. Kenmerk: {f.code}</p>
     </div>
   );

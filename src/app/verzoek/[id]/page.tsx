@@ -7,7 +7,9 @@ import { Gate } from "@/components/Gate";
 import { Avatar, Empty, Page, ReportButton, Section, Spinner, StatusBadge } from "@/components/ui";
 import { SitterSummary } from "@/components/SitterCard";
 import { GuardianDecline, watchStatus, type Watch } from "@/components/Guardian";
-import { Eye } from "lucide-react";
+import { ChevronLeft, ChevronRight, Eye, Megaphone, Pencil } from "lucide-react";
+import { TaskList, TaskPicker } from "@/components/Tasks";
+import { bunqLink } from "@/components/Fees";
 import { formatDate, formatSlot, todayLocal } from "@/lib/domain/time";
 import type { Occurrence, PublicSitter, RequestRow } from "@/lib/types";
 
@@ -19,6 +21,7 @@ interface Detail {
   my_responses: { answer: string; occurrence_id: string | null }[]; my_bookings: BookingLite[];
   responses: Resp[] | null; matched_count: number | null; bookings: BookingLite[] | null;
   watching?: Watch[];
+  boost?: { created_at: string; reached: number | null } | null;
 }
 
 export default function RequestPage() {
@@ -56,6 +59,7 @@ function Summary({ d }: { d: Detail }) {
         {` · oppas ${r.min_sitter_age}+`}
       </p>
       {r.is_urgent && <span className="badge bg-coral text-white">Spoed</span>}
+      {!!r.tasks?.length && <div className="pt-2"><p className="mb-1 text-sm font-semibold">De oppas helpt met</p><TaskList tasks={r.tasks} /></div>}
       {r.note && <p className="mt-2 rounded-2xl bg-surface p-3 text-sm">“{r.note}”</p>}
     </div>
   );
@@ -77,10 +81,18 @@ function OwnerView({ d }: { d: Detail }) {
   const openOcc = d.occurrences.filter((o) => o.status === "open" && o.date >= today);
   const stats = useRpc<AdminStat[]>(me?.is_admin ? "admin_sitter_stats" : null).data;
   const statOf = (id: string) => stats?.find((x) => x.id === id);
+  const [editing, setEditing] = useState(false);
+  const [idx, setIdx] = useState(0);
+  const list = [...bySitter.values()];
+  const cur = list.length ? list[Math.min(idx, list.length - 1)] : null;
+  const hasConfirmed = activeBookings.some((b) => b.status === "bevestigd" || b.status === "afgerond");
 
   return (
     <Page title="Jouw verzoek" back="/">
-      <Summary d={d} />
+      {editing ? <EditRequest d={d} locked={hasConfirmed} onDone={() => setEditing(false)} /> : <Summary d={d} />}
+      {r.status === "open" && !editing && (
+        <button className="btn-ghost w-full" onClick={() => setEditing(true)}><Pencil size={16} /> Verzoek aanpassen</button>
+      )}
       {r.status !== "geannuleerd" && (
         <p className="px-1 text-sm text-ink-soft">
           {d.matched_count ? `${d.matched_count} ${d.matched_count === 1 ? "buur past" : "buren passen"} bij dit verzoek en ${d.matched_count === 1 ? "heeft" : "hebben"} een melding gekregen.` :
@@ -95,34 +107,48 @@ function OwnerView({ d }: { d: Detail }) {
             const o = d.occurrences.find((x) => x.id === b.occurrence_id);
             return <div key={b.id} className="card flex items-center justify-between"><span><strong>{b.sitter_first_name}</strong> · {o && formatDate(o.date)}</span><StatusBadge status={b.status} /></div>;
           })}
-          <Link href="/afspraken" className="block text-center text-sm underline">Contactgegevens staan bij Afspraken zodra de oppas bevestigt</Link>
+          <Link href="/afspraken" className="block text-center text-sm underline">Bevestigt de oppas, dan rond je de afspraak af bij Afspraken en zie je het nummer</Link>
         </Section>
       )}
 
       {r.status === "open" && (
         <Section title="Reacties">
-          {bySitter.size === 0 ? <Empty>Nog geen reacties. Je krijgt een melding zodra iemand kan.</Empty> :
-            [...bySitter.values()].map(({ s, occ }) => {
-              const can = occ.includes(null) ? s.fit_occurrence_ids : occ.filter(Boolean) as string[];
-              const canOpen = can.filter((id) => openOcc.some((o) => o.id === id));
-              const already = activeBookings.some((b) => b.sitter_id === s.sitter.id);
-              return (
-                <div key={s.sitter.id} className="card space-y-3">
-                  <Link href={`/oppas/${s.sitter.id}`}><SitterSummary s={s.sitter} /></Link>
-                  {statOf(s.sitter.id) && <StatLine s={statOf(s.sitter.id)!} />}
-                  <div className="flex flex-wrap gap-2 text-xs">
-                    {r.kind === "wekelijks" && <span className="badge bg-sky/12 text-sky">Kan op {can.length} van {s.total_count} datums</span>}
-                    {s.over_budget && <span className="badge bg-sun/25 text-amber-700">Boven budget</span>}
+          {!cur ? <Empty>Nog geen reacties. Je krijgt een melding zodra iemand kan.</Empty> : (() => {
+            const { s: x, occ } = cur;
+            const can = occ.includes(null) ? x.fit_occurrence_ids : occ.filter(Boolean) as string[];
+            const canOpen = can.filter((id) => openOcc.some((o) => o.id === id));
+            const already = activeBookings.some((b) => b.sitter_id === x.sitter.id);
+            const pos = Math.min(idx, list.length - 1);
+            return (
+              <div className="card space-y-3">
+                {list.length > 1 && (
+                  <div className="flex items-center justify-between text-sm font-semibold text-ink-soft">
+                    <button className="btn-ghost min-h-9 px-3" disabled={pos === 0} onClick={() => setIdx(pos - 1)} aria-label="Vorige"><ChevronLeft size={16} /></button>
+                    <span>{pos + 1} van {list.length} · beste match eerst</span>
+                    <button className="btn-ghost min-h-9 px-3" disabled={pos === list.length - 1} onClick={() => setIdx(pos + 1)} aria-label="Volgende"><ChevronRight size={16} /></button>
                   </div>
-                  {!already && canOpen.length > 0 && (
-                    <button className="btn-primary w-full" onClick={() => act(() => backend.call("choose_sitter", { p_request: r.id, p_sitter: s.sitter.id, p_occurrence_ids: null }),
-                      `${s.sitter.first_name} is gevraagd. Je krijgt bericht als ${s.sitter.first_name} bevestigt.`)}>
-                      Kies {s.sitter.first_name}{r.kind === "wekelijks" ? ` voor ${canOpen.length} ${canOpen.length === 1 ? "datum" : "datums"}` : ""}
-                    </button>
-                  )}
+                )}
+                <Link href={`/oppas/${x.sitter.id}`}><SitterSummary s={x.sitter} /></Link>
+                {statOf(x.sitter.id) && <StatLine s={statOf(x.sitter.id)!} />}
+                <div className="flex flex-wrap gap-2 text-xs">
+                  {r.kind === "wekelijks" && <span className="badge bg-sky/12 text-sky">Kan op {can.length} van {x.total_count} datums</span>}
+                  {x.over_budget && <span className="badge bg-sun/25 text-amber-700">Boven budget</span>}
                 </div>
-              );
-            })}
+                {!already && canOpen.length > 0 && (
+                  <div className={list.length > 1 && pos < list.length - 1 ? "grid grid-cols-2 gap-2" : ""}>
+                    {list.length > 1 && pos < list.length - 1 && <button className="btn-ghost" onClick={() => setIdx(pos + 1)}>Volgende</button>}
+                    <button className="btn-primary w-full" onClick={() => act(() => backend.call("choose_sitter", { p_request: r.id, p_sitter: x.sitter.id, p_occurrence_ids: null }),
+                      `${x.sitter.first_name} is gevraagd. Je krijgt bericht als ${x.sitter.first_name} bevestigt.`)}>
+                      Kies {x.sitter.first_name}{r.kind === "wekelijks" ? ` (${canOpen.length})` : ""}
+                    </button>
+                  </div>
+                )}
+                {already && <p className="text-center text-sm font-semibold text-mint">Gekozen. Wacht op bevestiging.</p>}
+              </div>
+            );
+          })()}
+          {list.length > 1 && <p className="px-1 text-xs text-ink-soft">Je ziet de reacties één voor één. Telefoon en adres zie je pas van de oppas die je kiest, als die bevestigt en jij de afspraak afrondt.</p>}
+          {list.length === 0 && openOcc.length > 0 && <BoostCard requestId={r.id} sent={d.boost} />}
         </Section>
       )}
 
@@ -143,6 +169,72 @@ function OwnerView({ d }: { d: Detail }) {
         <CancelRequest onConfirm={() => act(() => backend.call("cancel_request", { p_request: r.id }), "Verzoek ingetrokken.")} />
       )}
     </Page>
+  );
+}
+
+/** Spoedoproep: zeldzaam en bewust, zodat oppassers niet te vaak gestoord worden. */
+function BoostCard({ requestId, sent }: { requestId: string; sent?: { reached: number | null } | null }) {
+  const { backend, act, refresh } = useApp();
+  const offer = useRpc<{ amount: number; bunq_me: string; first_name: string; available: boolean; sent: boolean; code: string | null; reached: number | null } | null>("boost_offer", { p_request: requestId });
+  const [open, setOpen] = useState(false);
+  const o = offer.data;
+  if (sent || o?.sent) {
+    const n = sent?.reached ?? o?.reached;
+    return <p className="flex items-center gap-2 rounded-[14px] border-2 border-dashed border-ink/40 p-3 text-sm text-ink-soft"><Megaphone size={16} className="shrink-0" />
+      Spoedoproep verstuurd{n != null ? ` naar ${n} ${n === 1 ? "oppasser" : "oppassers"} buiten hun rooster` : ""}. Je krijgt bericht als iemand kan.</p>;
+  }
+  if (!o?.available) return null;
+  const eur = `€${Number(o.amount).toFixed(2).replace(".", ",")}`;
+  if (!open) return <button className="w-full text-sm font-semibold text-ink-soft underline" onClick={() => setOpen(true)}>Echt dringend? Over de spoedoproep</button>;
+  return (
+    <div className="card space-y-2">
+      <p className="flex items-center gap-2 font-display font-extrabold"><Megaphone size={18} /> Spoedoproep</p>
+      <p className="text-sm">Oppassers krijgen alleen een bericht als het in hun rooster past. Zo worden ze niet te vaak gestoord. Is het echt dringend? Dan kun je één keer per verzoek ook de oppassers vragen bij wie het buiten hun rooster valt.</p>
+      <p className="text-sm text-ink-soft">Zo&apos;n oproep kost {eur}. Dat houdt het voor uitzonderingen, zodat oppassers niet aan het lijntje worden gehouden. Stille uren en de regels voor tieners blijven gelden.</p>
+      <button className="btn-primary w-full" onClick={async () => {
+        const b = await act(() => backend.call<{ code: string }>("boost_request", { p_request: requestId }), "Spoedoproep verstuurd.");
+        if (b?.code) window.open(bunqLink(o.bunq_me, Number(o.amount), `Oppas-app ${o.first_name} ${b.code}`), "_blank", "noopener");
+        await refresh();
+      }}>Verstuur spoedoproep ({eur} via bunq.me)</button>
+      <button className="w-full text-sm text-ink-soft underline" onClick={() => setOpen(false)}>Toch niet</button>
+    </div>
+  );
+}
+
+/** Verzoek aanpassen. Andere tijd: wie al reageerde, krijgt bericht en reageert opnieuw. */
+function EditRequest({ d, locked, onDone }: { d: Detail; locked: boolean; onDone: () => void }) {
+  const { backend, act } = useApp();
+  const r = d.request;
+  const [f, setF] = useState({ start: r.start_time.slice(0, 5), end: r.end_time.slice(0, 5), note: r.note, kids: r.children_count,
+    ages: r.children_ages.join(", "), budget: r.budget_per_hour != null ? String(r.budget_per_hour).replace(".", ",") : "" });
+  const [tasks, setTasks] = useState<string[]>(r.tasks ?? []);
+  const retime = f.start !== r.start_time.slice(0, 5) || f.end !== r.end_time.slice(0, 5);
+  async function save() {
+    const ok = await act(() => backend.call("update_request", {
+      p_request: r.id, p_start_time: f.start, p_end_time: f.end, p_note: f.note, p_tasks: tasks, p_children_count: f.kids,
+      p_children_ages: f.ages.split(/[,\s]+/).map((x) => parseInt(x)).filter((x) => !isNaN(x) && x >= 0 && x < 18),
+      p_budget: f.budget ? Number(f.budget.replace(",", ".")) : null, p_allow_over_budget: r.allow_over_budget, p_min_age: r.min_sitter_age,
+    }).then(() => true), retime ? "Aangepast. Passende oppassers krijgen bericht en reageren opnieuw." : "Aangepast. Wie reageerde, krijgt bericht.");
+    if (ok) onDone();
+  }
+  return (
+    <div className="card space-y-3">
+      <p className="font-display font-extrabold">Verzoek aanpassen</p>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="min-w-0 text-sm">Van<input type="time" step={900} className="input mt-1" disabled={locked} value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} /></label>
+        <label className="min-w-0 text-sm">Tot<input type="time" step={900} className="input mt-1" disabled={locked} value={f.end} onChange={(e) => setF({ ...f, end: e.target.value })} /></label>
+      </div>
+      {locked ? <p className="text-xs text-ink-soft">Er staat al een afspraak, dus de tijd blijft zo.</p>
+        : retime && <p className="text-xs text-ink-soft">Andere tijd: wie al reageerde, moet opnieuw laten weten of het past.</p>}
+      <div className="grid grid-cols-2 gap-2">
+        <label className="min-w-0"><span className="label">Kinderen</span><input className="input" inputMode="numeric" value={f.kids} onChange={(e) => setF({ ...f, kids: Math.max(1, Math.min(8, Number(e.target.value) || 1)) })} /></label>
+        <label className="min-w-0"><span className="label">Leeftijden</span><input className="input" placeholder="bv. 3, 7" value={f.ages} onChange={(e) => setF({ ...f, ages: e.target.value })} /></label>
+      </div>
+      <label className="block"><span className="label">Budget per uur (€)</span><input className="input" inputMode="decimal" disabled={locked} value={f.budget} onChange={(e) => setF({ ...f, budget: e.target.value })} /></label>
+      <div><span className="label">Wat doet de oppas?</span><TaskPicker value={tasks} onChange={setTasks} /></div>
+      <label className="block"><span className="label">Notitie voor de oppas</span><textarea className="input min-h-20 py-2" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
+      <div className="grid grid-cols-2 gap-2"><button className="btn-ghost" onClick={onDone}>Annuleren</button><button className="btn-primary" onClick={save}>Opslaan</button></div>
+    </div>
   );
 }
 
@@ -180,7 +272,7 @@ function SitterView({ d }: { d: Detail }) {
         <div className="card space-y-3 border-2 border-sun">
           <p className="font-semibold">{r.parent_first_name} heeft jou gekozen{proposed.length > 1 ? ` voor ${proposed.length} datums` : ""}!</p>
           {r.kind === "wekelijks" && <ul className="text-sm">{proposed.map((b) => <li key={b.id}>• {formatDate(d.occurrences.find((o) => o.id === b.occurrence_id)?.date ?? "")}</li>)}</ul>}
-          <p className="text-sm text-ink-soft">Na bevestigen zien jullie elkaars naam, telefoon en e-mail, en krijg je het adres.</p>
+          <p className="text-sm text-ink-soft">Bevestig je, dan rondt {r.parent_first_name} de afspraak af. Daarna zien jullie elkaars naam, telefoon en e-mail, krijg je het adres en kunnen jullie chatten.</p>
           <button className="btn-primary w-full" onClick={() => act(() => backend.call("confirm_bookings", { p_request: r.id }), "Bevestigd! Je vindt alles bij Afspraken.")}>Bevestigen</button>
           <button className="btn-ghost w-full" onClick={() => act(() => backend.call("decline_proposal", { p_request: r.id }), "Doorgegeven dat je toch niet kunt.")}>Toch niet</button>
         </div>

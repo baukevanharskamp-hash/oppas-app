@@ -34,9 +34,9 @@ export const msg = {
   bevestigd: (r: Req, sitter: string): Message => ({
     kind: "bevestigd",
     title: "Oppas gevonden",
-    body: `${sitter} past op ${when(r)}. Jullie kunnen nu elkaars nummer zien.` + (Number(r.fee_eur) > 0
-      ? ` Voor de app vragen we een bijdrage van €${euro(Number(r.fee_eur))}, zonder winstoogmerk, alleen voor de onkosten. Dat kan bij Afspraken.`
-      : ""),
+    body: Number(r.fee_eur) > 0
+      ? `${sitter} past op ${when(r)}. Rond de afspraak af bij Afspraken met een bijdrage van €${euro(Number(r.fee_eur))} voor de app (zonder winstoogmerk, alleen voor de onkosten). Daarna zien jullie elkaars nummer.`
+      : `${sitter} past op ${when(r)}. Jullie kunnen nu elkaars nummer zien.`,
     url: `/afspraken`,
   }),
   bevestigdKopie: (r: Req, child: string): Message => ({
@@ -69,6 +69,37 @@ export const msg = {
     title: `${sitter} kan toch niet`,
     body: `${sitter} kan toch niet op ${when(r)}. Kies iemand anders uit de reacties.`,
     url: `/verzoek/${r.id}`,
+  }),
+  verzoekGewijzigd: (r: Req, fit: number, total: number): Message => ({
+    kind: "verzoek_gewijzigd",
+    title: "Oppasverzoek aangepast",
+    body: `${r.parent_first_name ?? "Een buur"} heeft de tijd aangepast: ${when(r)}` +
+      (total > 1 ? `. Je kunt op ${fit} van de ${total} datums.` : ".") + " Kun je nog steeds? Reageer dan opnieuw.",
+    url: `/verzoek/${r.id}`,
+  }),
+  verzoekAangepast: (r: Req): Message => ({
+    kind: "verzoek_aangepast",
+    title: "Oppasverzoek aangepast",
+    body: `${r.parent_first_name ?? "Een buur"} heeft het verzoek voor ${when(r)} aangepast (notitie, taken of kinderen). Kijk even of het nog past.`,
+    url: `/verzoek/${r.id}`,
+  }),
+  spoedoproep: (r: Req): Message => ({
+    kind: "spoedoproep",
+    title: "Spoedoproep in de buurt",
+    body: `${r.parent_first_name ?? "Een buur"} zoekt dringend een oppas op ${when(r)}. Je krijgt dit bericht ook al valt het buiten je rooster. Kun je toch? Laat het weten.`,
+    url: `/verzoek/${r.id}`,
+  }),
+  contactOpen: (r: Req): Message => ({
+    kind: "contact_open",
+    title: "Afspraak helemaal rond",
+    body: `${r.parent_first_name ?? "De ouder"} heeft de afspraak van ${when(r)} afgerond. Je ziet nu telefoon en adres bij Afspraken, en jullie kunnen chatten.`,
+    url: `/afspraken`,
+  }),
+  chatBericht: (from: string, bookingId: string): Message => ({
+    kind: "chat",
+    title: `Bericht van ${from}`,
+    body: `${from} stuurde je een bericht over jullie oppasafspraak.`,
+    url: `/chat/${bookingId}`,
   }),
   nieuweReactie: (r: Req, sitter: string): Message => ({
     kind: "nieuwe_reactie",

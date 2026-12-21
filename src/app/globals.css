@@ -69,6 +69,9 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 input, select, textarea { font-size: 16px; }
+/* iOS geeft datum- en tijdvelden een vaste minimale breedte; dan steken ze buiten hun kolom. */
+input[type="date"], input[type="time"] { -webkit-appearance: none; appearance: none; min-width: 0; display: block; }
+input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-date-and-time-value { text-align: left; }
 /* Koppen in een eigenwijze letter, zoals een buurtkrant. */
 h1, h2, h3, .font-display { font-family: var(--font-display); font-variation-settings: "opsz" 48; }
 :focus-visible { outline: 3px solid color-mix(in oklab, var(--coral) 70%, transparent); outline-offset: 2px; }
@@ -109,7 +112,7 @@ h1, h2, h3, .font-display { font-family: var(--font-display); font-variation-set
 @utility btn-ghost { @apply btn bg-card text-ink; }
 @utility btn-danger { @apply btn bg-[#fde2d8] text-[#b3361a]; }
 @utility card { @apply rounded-[20px] border-[2.5px] border-ink bg-card p-5 shadow-card; }
-@utility input { @apply min-h-13 w-full rounded-[14px] border-[2px] border-ink bg-card px-4 font-semibold text-ink outline-none transition placeholder:font-medium placeholder:text-ink-soft/60 focus:shadow-card; }
+@utility input { @apply min-h-13 w-full min-w-0 rounded-[14px] border-[2px] border-ink bg-card px-4 font-semibold text-ink outline-none transition placeholder:font-medium placeholder:text-ink-soft/60 focus:shadow-card; }
 @utility label { @apply mb-1.5 block text-[13px] font-bold text-ink; }
 @utility chip { @apply pressable inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border-[2px] border-ink bg-card px-4 text-sm font-bold text-ink; }
 @utility chip-on { @apply chip bg-sun text-[#2a2118] shadow-card; }

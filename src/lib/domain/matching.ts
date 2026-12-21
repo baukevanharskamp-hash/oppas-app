@@ -100,7 +100,9 @@ export function endsWithinLimit(start: string, end: string, max: string): boolea
   return e <= m;
 }
 
-export function evaluateOccurrence(c: Candidate, req: MatchRequest, occ: Occurrence): Evaluation {
+export interface MatchOptions { /** Spoedoproep: het vaste rooster telt niet mee (vakantie en andere afspraken wel). */ anyTime?: boolean }
+
+export function evaluateOccurrence(c: Candidate, req: MatchRequest, occ: Occurrence, opts: MatchOptions = {}): Evaluation {
   const reasons: string[] = [];
   let overBudget = false;
   const want = slot(occ.date, req.start_time, req.end_time);
@@ -108,12 +110,14 @@ export function evaluateOccurrence(c: Candidate, req: MatchRequest, occ: Occurre
   if (c.household_id === req.household_id) reasons.push("eigen huishouden");
 
   // 1. Het hele tijdvak valt binnen de beschikbaarheid.
-  const avail = merge(ruleIntervals(c.rules, "beschikbaar", occ.date));
-  if (!avail.some(([s, e]) => s <= want[0] && e >= want[1])) reasons.push("niet beschikbaar op dit tijdstip");
+  if (!opts.anyTime) {
+    const avail = merge(ruleIntervals(c.rules, "beschikbaar", occ.date));
+    if (!avail.some(([s, e]) => s <= want[0] && e >= want[1])) reasons.push("niet beschikbaar op dit tijdstip");
 
-  // 2. Geen vaste niet-beschikbaar-regel die overlapt.
-  if (ruleIntervals(c.rules, "niet_beschikbaar", occ.date).some((iv) => overlaps(iv, want)))
-    reasons.push("vast niet-moment");
+    // 2. Geen vaste niet-beschikbaar-regel die overlapt.
+    if (ruleIntervals(c.rules, "niet_beschikbaar", occ.date).some((iv) => overlaps(iv, want)))
+      reasons.push("vast niet-moment");
+  }
 
   // 3. Geen uitzondering (vakantie) die overlapt.
   for (const ex of c.exceptions) {
@@ -151,13 +155,13 @@ export function evaluateOccurrence(c: Candidate, req: MatchRequest, occ: Occurre
 }
 
 /** Matching voor een heel verzoek. Alleen oppassers die op minstens één datum kunnen. */
-export function matchRequest(req: MatchRequest, occurrences: Occurrence[], candidates: Candidate[]): MatchResult[] {
+export function matchRequest(req: MatchRequest, occurrences: Occurrence[], candidates: Candidate[], opts: MatchOptions = {}): MatchResult[] {
   const out: MatchResult[] = [];
   for (const c of candidates) {
     const fits: string[] = [];
     let over = false;
     for (const o of occurrences) {
-      const ev = evaluateOccurrence(c, req, o);
+      const ev = evaluateOccurrence(c, req, o, opts);
       if (ev.ok) { fits.push(o.id); over ||= ev.overBudget; }
     }
     if (fits.length) out.push({ sitter_id: c.id, fit_occurrence_ids: fits, total_count: occurrences.length, over_budget: over });

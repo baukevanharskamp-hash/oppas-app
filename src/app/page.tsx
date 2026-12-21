@@ -59,6 +59,9 @@ function Dashboard() {
       </div>}>
 
       <div className="space-y-5 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
+      <div className="space-y-5 lg:space-y-3">
+      {/* Op de computer staan twee kolommen naast elkaar: geef de linker dezelfde kop, dan lijnen ze uit. */}
+      <h2 className="hidden px-1 text-[17px] font-extrabold tracking-tight lg:block">{isParent ? "Regelen" : "Snel naar"}</h2>
       <div className="space-y-5">
       {/* Volgende afspraak als hero */}
       {next && nextOther && (
@@ -117,6 +120,7 @@ function Dashboard() {
         </Link>
       )}
       <PushPrompt />
+      </div>
       </div>
       <div className="space-y-5">
 

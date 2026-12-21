@@ -307,9 +307,9 @@ function Kpi({ label, value, sub }: { label: string; value: string; sub: string 
 }
 
 interface AdminFees {
-  settings: { price: number; bunq_me: string };
-  sent: number; opened: number; paid: number; amount: number;
-  recent: { request_id: string; created_at: string; amount: number; opened_at: string | null; paid_at: string | null; first_name: string | null; code: string }[];
+  settings: { price: number; boost: number; bunq_me: string };
+  sent: number; opened: number; boosts: number; paid: number; amount: number;
+  recent: { kind: "bijdrage" | "spoed"; request_id: string; created_at: string; amount: number; opened_at: string | null; paid_at: string | null; first_name: string | null; code: string }[];
 }
 
 function Fees() {
@@ -319,7 +319,7 @@ function Fees() {
   const [zoek, setZoek] = useState("");
   if (!q.data) return <Spinner />;
   const d = q.data;
-  const v = f ?? { price: String(d.settings.price).replace(".", ","), bunq: d.settings.bunq_me };
+  const v = f ?? { price: String(d.settings.price).replace(".", ","), boost: String(d.settings.boost).replace(".", ","), bunq: d.settings.bunq_me };
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...v, [k]: e.target.value });
   const eur = (n: number) => `€${Number(n).toFixed(2).replace(".", ",")}`;
   const num = (x: string) => Number(x.replace(",", ".")) || 0;
@@ -328,27 +328,28 @@ function Fees() {
   return (
     <Section title="Bijdragen voor de app">
       <div className="grid grid-cols-3 gap-3">
-        {([["Verzoeken", String(d.sent)], ["Op bunq.me getikt", String(d.opened)], ["Afgevinkt", `${d.paid} · ${eur(d.amount)}`]] as const).map(([l, n]) => (
+        {([["Afgerond", `${d.opened} van ${d.sent}`], ["Spoedoproepen", String(d.boosts)], ["Afgevinkt", `${d.paid} · ${eur(d.amount)}`]] as const).map(([l, n]) => (
           <div key={l} className="card p-3"><p className="font-display text-xl font-extrabold">{n}</p><p className="text-sm text-ink-soft">{l}</p></div>
         ))}
       </div>
       <div className="card space-y-3">
-        <p className="text-sm text-ink-soft">Na een bevestigde afspraak zien ouder en oppas meteen elkaars gegevens, en vraagt de app de ouder om een bijdrage via bunq.me, op vertrouwen. In de omschrijving staan de voornaam en een code van 5 cijfers. Die code zoek je hieronder op om de betaling af te vinken. Jouw eigen afspraken krijgen geen verzoek. Prijs 0 of geen bunq.me-naam = geen verzoeken.</p>
-        <div className="grid grid-cols-[1fr_2fr] gap-3">
-          <label><span className="label">Bijdrage (€)</span><input className="input" inputMode="decimal" value={v.price} onChange={set("price")} /></label>
-          <label><span className="label">Jouw bunq.me-naam</span><input className="input" placeholder="bunq.me/…" value={v.bunq} onChange={set("bunq")} /></label>
+        <p className="text-sm text-ink-soft">Na een bevestigde afspraak rondt de ouder af met een bijdrage via bunq.me (op vertrouwen); daarna zien ouder en oppas elkaars gegevens en kunnen ze chatten. Een spoedoproep (ook oppassers buiten hun rooster een bericht) kost een eigen bedrag. In de omschrijving staan de voornaam en een code van 5 cijfers; die zoek je hieronder op om af te vinken. Jouw eigen afspraken zijn gratis. Bijdrage 0 of geen bunq.me-naam: contact meteen open en geen spoedoproep.</p>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="min-w-0"><span className="label">Bijdrage (€)</span><input className="input" inputMode="decimal" value={v.price} onChange={set("price")} /></label>
+          <label className="min-w-0"><span className="label">Spoedoproep (€)</span><input className="input" inputMode="decimal" value={v.boost} onChange={set("boost")} /></label>
         </div>
-        <button className="btn-ink w-full" onClick={() => act(() => backend.call("admin_set_fee", { p_price: num(v.price), p_bunq_me: v.bunq }), "Opgeslagen.")}>Opslaan</button>
+        <label className="block"><span className="label">Jouw bunq.me-naam</span><input className="input" placeholder="bunq.me/…" value={v.bunq} onChange={set("bunq")} /></label>
+        <button className="btn-ink w-full" onClick={() => act(() => backend.call("admin_set_fee", { p_price: num(v.price), p_bunq_me: v.bunq, p_boost: num(v.boost) }), "Opgeslagen.")}>Opslaan</button>
       </div>
       {d.recent.length > 0 && <>
         <input className="input" placeholder="Zoek op code of naam" inputMode="search" value={zoek} onChange={(e) => setZoek(e.target.value)} aria-label="Zoek op code of naam" />
         <div className="card divide-y divide-line p-0">
           {list.length === 0 && <p className="px-4 py-3 text-sm text-ink-soft">Niets gevonden.</p>}
           {list.map((p) => (
-            <div key={p.request_id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
-              <span className="min-w-0"><strong className="font-mono">{p.code}</strong> · {p.first_name ?? "?"} · {eur(p.amount)}
-                <span className="block text-ink-soft">{new Date(p.created_at).toLocaleDateString("nl-NL")}{p.opened_at ? " · op bunq.me getikt" : ""}</span></span>
-              <button className={p.paid_at ? "chip-on" : "chip"} onClick={() => act(() => backend.call("admin_mark_fee", { p_request: p.request_id, p_paid: !p.paid_at }), p.paid_at ? "Weer open gezet." : "Afgevinkt.")}>
+            <div key={p.kind + p.request_id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+              <span className="min-w-0"><strong className="font-mono">{p.code}</strong> · {p.first_name ?? "?"} · {eur(p.amount)}{p.kind === "spoed" ? " · spoedoproep" : ""}
+                <span className="block text-ink-soft">{new Date(p.created_at).toLocaleDateString("nl-NL")}{p.kind === "bijdrage" ? (p.opened_at ? " · afgerond" : " · nog niet afgerond") : ""}</span></span>
+              <button className={p.paid_at ? "chip-on" : "chip"} onClick={() => act(() => backend.call("admin_mark_fee", { p_request: p.request_id, p_paid: !p.paid_at, p_kind: p.kind }), p.paid_at ? "Weer open gezet." : "Afgevinkt.")}>
                 {p.paid_at ? "Betaald ✓" : "Afvinken"}</button>
             </div>
           ))}

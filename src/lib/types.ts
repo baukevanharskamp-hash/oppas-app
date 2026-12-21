@@ -16,7 +16,7 @@ export interface Me {
 export interface RequestRow {
   id: string; parent_id: string; kind: "eenmalig" | "wekelijks"; start_date: string; series_end_date: string | null;
   start_time: string; end_time: string; budget_per_hour: number | null; allow_over_budget: boolean;
-  children_count: number; children_ages: number[]; min_sitter_age: number; note: string; is_urgent: boolean;
+  children_count: number; children_ages: number[]; min_sitter_age: number; note: string; tasks?: string[]; is_urgent: boolean;
   escalate_after_minutes: number; status: "open" | "ingevuld" | "geannuleerd"; created_at: string;
   parent_first_name?: string; parent_photo_url?: string | null; street?: string;
 }
@@ -34,7 +34,7 @@ export interface Person { id: string; first_name: string; photo_url?: string | n
 export interface Booking {
   id: string; status: "voorgesteld" | "bevestigd" | "geannuleerd" | "afgerond"; request_id: string; occurrence_id: string;
   date: string; start_time: string; end_time: string; children_count: number; children_ages: number[]; note: string;
-  role: "ouder" | "oppas" | "meekijker"; has_feedback: boolean; parent: Person; sitter: Person;
+  role: "ouder" | "oppas" | "meekijker"; has_feedback: boolean; unlocked?: boolean; chat_open?: boolean; parent: Person; sitter: Person;
   sitter_guardians: { first_name: string; last_name: string | null; phone: string | null; email: string | null }[];
   cancel_reason: string | null;
   hours: HoursClaim | null;
@@ -49,6 +49,13 @@ export interface NotificationRow {
   id: string; kind: string; channel: string; title: string; body: string; url: string; status: string;
   reason: string; created_at: string; scheduled_for: string; sent_at: string | null;
 }
+
+/** Wat de oppas o.a. doet (zelfde lijst als request_tasks() in de database). */
+export const TASKS: Record<string, string> = {
+  eten: "Samen eten", fles: "Flesje geven", luier: "Luier verschonen", bad: "In bad doen", bed: "Naar bed brengen",
+  voorlezen: "Voorlezen", spelen: "Spelen / naar buiten", huiswerk: "Huiswerk helpen", ophalen: "Van school of opvang halen",
+  brengen: "Naar sport of club brengen", huisdier: "Huisdier verzorgen", medicijnen: "Medicijnen geven (oppas 18+)",
+};
 
 export const TAGS: Record<string, string> = {
   babys: "Baby's", peuters: "Peuters", schoolkinderen: "Schoolkinderen", huiswerk: "Huiswerkhulp",
