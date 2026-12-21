@@ -33,7 +33,7 @@ function Admin() {
   const openReports = data.reports.filter((r) => !r.handled_at).length;
   const pending = data.members.filter((m) => m.status === "pending").length;
   return (
-    <Page title="Beheer" back="/">
+    <Page title="Beheer" back="/" wide>
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
         {TABS.map((t) => (
           <button key={t} className={`${tab === t ? "chip-on" : "chip"} shrink-0`} onClick={() => setTab(t)}>
@@ -233,6 +233,7 @@ function SitterStats({ d }: { d: Overview }) {
           <button key={k} className={sort === k ? "chip-on" : "chip"} onClick={() => setSort(k)}>{l}</button>
         ))}
       </div>
+      <div className="grid gap-4 lg:grid-cols-2">
       {list.map((s, i) => (
         <article key={s.id} className="card space-y-3">
           <div className="flex items-center gap-3">
@@ -259,6 +260,7 @@ function SitterStats({ d }: { d: Overview }) {
           </div>
         </article>
       ))}
+      </div>
       <Section title="Voorrang">
         <div className="card space-y-3">
           <p className="flex gap-2 text-sm text-ink-soft"><Zap size={18} className="shrink-0 text-coral" />Zoek jij een oppas en vraagt iemand anders tegelijk? Dan krijgen oppassers die jouw verzoek nog open hebben het andere verzoek pas later.</p>

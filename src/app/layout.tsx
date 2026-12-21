@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import "./globals.css";
 import { AppProvider } from "@/components/AppProvider";
-import { BottomNav } from "@/components/ui";
+import { BottomNav, Shell, SideNav } from "@/components/ui";
 import { APP_NAME } from "@/lib/config";
 
 export const metadata: Metadata = {
@@ -27,7 +27,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className="antialiased">
         <Suspense fallback={null}>
           <AppProvider>
-            {children}
+            <SideNav />
+            <Shell>{children}</Shell>
             <BottomNav />
           </AppProvider>
         </Suspense>

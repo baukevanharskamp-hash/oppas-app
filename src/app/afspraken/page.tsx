@@ -24,8 +24,8 @@ function List() {
   const past = data.filter((b) => !(b.date >= today && b.status !== "afgerond")).reverse();
   const list = tab === "komend" ? upcoming : past;
   return (
-    <Page title="Afspraken">
-      <div className="grid grid-cols-2 gap-1 rounded-full bg-ink/6 p-1">
+    <Page title="Afspraken" wide>
+      <div className="grid grid-cols-2 gap-1 rounded-full bg-ink/6 p-1 lg:max-w-sm">
         {(["komend", "geweest"] as const).map((t) => (
           <button key={t} className={`min-h-11 rounded-full font-bold transition ${tab === t ? "bg-card text-ink shadow-card" : "text-ink-soft"}`} onClick={() => setTab(t)}>
             {t === "komend" ? `Komend (${upcoming.length})` : `Geweest (${past.length})`}
@@ -33,7 +33,7 @@ function List() {
         ))}
       </div>
       {FEATURE_BIJDRAGE && <Bijdrage bookings={data} />}
-      {list.length === 0 ? <Empty>{tab === "komend" ? "Geen komende afspraken." : "Nog niets geweest."}</Empty> : list.map((b) => <BookingCard key={b.id} b={b} />)}
+      {list.length === 0 ? <Empty>{tab === "komend" ? "Geen komende afspraken." : "Nog niets geweest."}</Empty> : <div className="grid gap-5 lg:grid-cols-2 lg:items-start">{list.map((b) => <BookingCard key={b.id} b={b} />)}</div>}
     </Page>
   );
 }

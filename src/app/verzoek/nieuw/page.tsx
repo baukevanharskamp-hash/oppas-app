@@ -139,7 +139,7 @@ function Form() {
         </div>
       )}
 
-      <button className="btn-primary sticky bottom-28 z-20 w-full text-lg" disabled={!ready || busy} onClick={submit}>
+      <button className="btn-primary sticky bottom-28 z-20 w-full text-lg lg:bottom-6" disabled={!ready || busy} onClick={submit}>
         {busy ? "Versturen…" : ready ? `Vraag oppas voor ${formatDate(date!)}${weekly ? " (elke week)" : ""}` : "Kies dag, tijd en kinderen"}
       </button>
       <p className="text-center text-xs text-ink-soft">Alleen buren bij wie het past krijgen een melding. Je adres en nummer blijven privé tot je iemand kiest en die bevestigt.</p>

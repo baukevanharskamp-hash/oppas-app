@@ -4,18 +4,21 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  CalendarDays, ChevronLeft, Clock3, Flag, Home, Mail, MessageCircle, MessageSquareText, Phone, Plus, UserRound, X,
+  Bell, CalendarDays, ChevronLeft, Clock3, Eye, Flag, Home, Mail, MessageCircle, MessageSquareText, Phone, Plus, Settings2, UserRound, X,
 } from "lucide-react";
+import { APP_NAME, APP_SUBTITLE } from "@/lib/config";
 import { useApp } from "./AppProvider";
 
-export function Page({ title, subtitle, back, children, action, hero }: {
+export function Page({ title, subtitle, back, children, action, hero, wide }: {
   title: string; subtitle?: string; back?: string; children: React.ReactNode; action?: React.ReactNode; hero?: React.ReactNode;
+  /** Op desktop de volle breedte gebruiken (bijv. voor een raster). */
+  wide?: boolean;
 }) {
   return (
-    <div className="relative mx-auto min-h-dvh max-w-xl pb-36">
-      <div className="glow pointer-events-none absolute inset-x-0 top-0 h-72" aria-hidden />
-      <header className="sticky top-0 z-30 px-5 pb-3 pt-[max(env(safe-area-inset-top),14px)]">
-        <div className="absolute inset-0 -z-10 bg-bg/70 backdrop-blur-xl [mask-image:linear-gradient(to_bottom,black_70%,transparent)]" />
+    <div className="relative mx-auto min-h-dvh max-w-xl pb-36 lg:max-w-5xl lg:px-6 lg:pb-16">
+      <div className="glow pointer-events-none absolute inset-x-0 top-0 h-72 lg:hidden" aria-hidden />
+      <header className="sticky top-0 z-30 px-5 pb-3 pt-[max(env(safe-area-inset-top),14px)] lg:pb-5 lg:pt-10">
+        <div className="absolute inset-0 -z-10 bg-bg/70 backdrop-blur-xl [mask-image:linear-gradient(to_bottom,black_70%,transparent)] lg:hidden" />
         <div className="flex items-center gap-3">
           {back && (
             <Link href={back} aria-label="Terug" className="pressable -ml-1 flex h-11 w-11 items-center justify-center rounded-full border border-line bg-card shadow-card">
@@ -24,12 +27,12 @@ export function Page({ title, subtitle, back, children, action, hero }: {
           )}
           <div className="min-w-0 flex-1">
             {subtitle && <p className="truncate text-[13px] font-semibold text-ink-soft">{subtitle}</p>}
-            <h1 className="truncate text-[28px] font-extrabold leading-tight tracking-[-0.03em]">{title}</h1>
+            <h1 className="truncate text-[28px] font-extrabold leading-tight tracking-[-0.03em] lg:text-[40px]">{title}</h1>
           </div>
           {action}
         </div>
       </header>
-      <main className="rise relative space-y-5 px-5">{hero}{children}</main>
+      <main className={`rise relative space-y-5 px-5 ${wide ? "" : "lg:max-w-3xl"}`}>{hero}{children}</main>
     </div>
   );
 }
@@ -161,7 +164,7 @@ export function ReportButton({ targetId, bookingId, label = "Melden" }: { target
 export function BottomNav() {
   const { me } = useApp();
   const path = usePathname();
-  if (!me || me.status === "paused" || path.startsWith("/uitnodiging")) return null;
+  if (!me || !showNav(me, path)) return null;
   const left = [{ href: "/", label: "Start", Icon: Home }, { href: "/afspraken", label: "Afspraken", Icon: CalendarDays }];
   const right = [
     ...(me.is_sitter ? [{ href: "/beschikbaarheid", label: "Rooster", Icon: Clock3 }] : []),
@@ -176,7 +179,7 @@ export function BottomNav() {
     );
   };
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(env(safe-area-inset-bottom),12px)]">
+    <nav className="fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(env(safe-area-inset-bottom),12px)] lg:hidden">
       <div className="mx-auto flex max-w-md items-center gap-1 rounded-full border border-line bg-[var(--glass)] p-1.5 shadow-float backdrop-blur-2xl backdrop-saturate-150">
         {left.map((t) => <Tab key={t.href} {...t} />)}
         {me.is_parent && (
@@ -196,5 +199,77 @@ export function IconButton({ href, label, children, dot }: { href: string; label
       {children}
       {dot && <span className="absolute right-2.5 top-2.5 h-2.5 w-2.5 rounded-full bg-coral ring-2 ring-card" />}
     </Link>
+  );
+}
+
+function showNav(me: ReturnType<typeof useApp>["me"], path: string) {
+  return !!me && me.status !== "paused" && !path.startsWith("/uitnodiging");
+}
+
+export function LogoMark({ size = 72 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" className="drop-shadow-[0_14px_24px_rgba(255,91,58,.35)]">
+      <defs>
+        <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ff9a3c" /><stop offset="1" stopColor="#ff5b3a" /></linearGradient>
+      </defs>
+      <rect width="64" height="64" rx="20" fill="url(#lg)" />
+      <path d="M15 33 32 19l17 14v15a3 3 0 0 1-3 3H18a3 3 0 0 1-3-3z" fill="#fff" fillOpacity=".95" />
+      <circle cx="32" cy="36" r="5.5" fill="#ff5b3a" />
+      <path d="M24.5 51c1-4.6 3.9-7.5 7.5-7.5s6.5 2.9 7.5 7.5" fill="#ff5b3a" />
+    </svg>
+  );
+}
+
+/** Zijbalk voor laptop en desktop; op de telefoon blijft de zwevende tabbalk. */
+export function SideNav() {
+  const { me } = useApp();
+  const path = usePathname();
+  if (!showNav(me, path) || !me) return null;
+  const items = [
+    { href: "/", label: "Start", Icon: Home },
+    { href: "/afspraken", label: "Afspraken", Icon: CalendarDays },
+    ...(me.is_sitter ? [{ href: "/beschikbaarheid", label: "Mijn rooster", Icon: Clock3 }] : []),
+    ...(me.children.length ? [{ href: "/kinderen", label: "Meekijken", Icon: Eye }] : []),
+    { href: "/meldingen", label: "Meldingen", Icon: Bell },
+    ...(me.is_admin ? [{ href: "/beheer", label: "Beheer", Icon: Settings2 }] : []),
+  ];
+  return (
+    <aside className="fixed inset-y-0 left-0 z-40 hidden w-72 flex-col border-r border-line bg-[var(--glass)] p-5 backdrop-blur-2xl lg:flex">
+      <Link href="/" className="flex items-center gap-3 px-2 py-2">
+        <LogoMark size={44} />
+        <span className="min-w-0"><span className="block truncate text-[15px] font-extrabold leading-tight tracking-tight">{APP_NAME}</span>
+          <span className="block truncate text-xs font-semibold text-ink-soft">{APP_SUBTITLE}</span></span>
+      </Link>
+      {me.is_parent && (
+        <Link href="/verzoek/nieuw" className="pressable btn-primary mt-6 w-full"><Plus size={20} strokeWidth={2.6} />Oppas vragen</Link>
+      )}
+      <nav className="mt-6 flex flex-1 flex-col gap-1">
+        {items.map(({ href, label, Icon }) => {
+          const on = href === "/" ? path === "/" : path.startsWith(href);
+          return (
+            <Link key={href} href={href} className={`flex min-h-12 items-center gap-3 rounded-2xl px-4 text-[15px] font-bold transition ${on ? "bg-card text-ink shadow-card" : "text-ink-soft hover:bg-card/60 hover:text-ink"}`}>
+              <Icon size={20} strokeWidth={on ? 2.5 : 2} className={on ? "text-coral" : ""} />{label}
+            </Link>
+          );
+        })}
+      </nav>
+      <Link href="/profiel" className={`flex items-center gap-3 rounded-2xl p-3 transition ${path.startsWith("/profiel") ? "bg-card shadow-card" : "hover:bg-card/60"}`}>
+        <Avatar name={me.first_name} url={me.photo_url} size={40} />
+        <span className="min-w-0 flex-1"><span className="block truncate font-bold">{me.first_name}</span><span className="block truncate text-xs text-ink-soft">{me.street}</span></span>
+        <UserRound size={18} className="text-ink-soft" />
+      </Link>
+    </aside>
+  );
+}
+
+/** Schuift de inhoud opzij als de zijbalk zichtbaar is. */
+export function Shell({ children }: { children: React.ReactNode }) {
+  const { me } = useApp();
+  const path = usePathname();
+  return (
+    <div className={showNav(me, path) ? "lg:pl-72" : ""}>
+      <div className="glow pointer-events-none fixed inset-x-0 top-0 -z-10 hidden h-96 lg:block" aria-hidden />
+      {children}
+    </div>
   );
 }

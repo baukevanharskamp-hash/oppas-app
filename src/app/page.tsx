@@ -49,12 +49,14 @@ function Dashboard() {
   const nextOther = next ? (next.role === "ouder" ? next.sitter : next.parent) : null;
 
   return (
-    <Page title={me.first_name} subtitle={`${greeting()} · ${me.street}`}
+    <Page wide title={me.first_name} subtitle={`${greeting()} · ${me.street}`}
       action={<div className="flex items-center gap-2">
         <IconButton href="/meldingen" label="Meldingen" dot={todo.length > 0 || pendingKids.length > 0}><Bell size={20} /></IconButton>
         <Link href="/profiel" aria-label="Profiel" className="pressable"><Avatar name={me.first_name} url={me.photo_url} size={44} /></Link>
       </div>}>
 
+      <div className="space-y-5 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
+      <div className="space-y-5">
       {/* Volgende afspraak als hero */}
       {next && nextOther && (
         <Link href="/afspraken" className="pressable grad-night relative block overflow-hidden rounded-[32px] p-6 text-white shadow-float">
@@ -94,7 +96,7 @@ function Dashboard() {
       )}
 
       {/* Snelle tegels */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
         {me.is_parent && next && <Tile href="/verzoek/nieuw" Icon={Plus} tone="bg-coral text-white" title="Oppas vragen" sub="In 3 tikken" />}
         {me.is_sitter && <Tile href="/beschikbaarheid" Icon={Clock3} tone="bg-violet text-white" title="Mijn rooster" sub="Wanneer kun je?" />}
         <Tile href="/afspraken" Icon={CalendarHeart} tone="bg-mint text-white" title="Afspraken" sub={`${upcoming.length} gepland`} />
@@ -111,6 +113,8 @@ function Dashboard() {
         </Link>
       )}
       <PushPrompt />
+      </div>
+      <div className="space-y-5">
 
       {me.is_sitter && (
         <Section title="Verzoeken voor jou" action={todo.length > 0 ? <span className="badge bg-coral text-white">{todo.length} nieuw</span> : undefined}>
@@ -159,6 +163,8 @@ function Dashboard() {
           );
         })}
       </Section>
+      </div>
+      </div>
     </Page>
   );
 }

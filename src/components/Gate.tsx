@@ -6,7 +6,8 @@ import { ArrowRight, ChevronRight, Hourglass, Mail, ShieldCheck, Sparkles } from
 import { APP_NAME, APP_SUBTITLE, DEMO } from "@/lib/config";
 import type { Persona } from "@/lib/backend/types";
 import { useApp } from "./AppProvider";
-import { Avatar, Spinner } from "./ui";
+import { Avatar, LogoMark, Spinner } from "./ui";
+export { LogoMark };
 
 /** Toont de pagina alleen aan een actief lid; anders het juiste tussenscherm. */
 export function Gate({ children, allowPending = false }: { children: React.ReactNode; allowPending?: boolean }) {
@@ -46,19 +47,6 @@ export function Centered({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function LogoMark({ size = 72 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" className="drop-shadow-[0_14px_24px_rgba(255,91,58,.35)]">
-      <defs>
-        <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ff9a3c" /><stop offset="1" stopColor="#ff5b3a" /></linearGradient>
-      </defs>
-      <rect width="64" height="64" rx="20" fill="url(#lg)" />
-      <path d="M15 33 32 19l17 14v15a3 3 0 0 1-3 3H18a3 3 0 0 1-3-3z" fill="#fff" fillOpacity=".95" />
-      <circle cx="32" cy="36" r="5.5" fill="#ff5b3a" />
-      <path d="M24.5 51c1-4.6 3.9-7.5 7.5-7.5s6.5 2.9 7.5 7.5" fill="#ff5b3a" />
-    </svg>
-  );
-}
 
 function Logo() {
   return (
@@ -72,23 +60,23 @@ function Logo() {
 
 function Hero({ children }: { children: React.ReactNode }) {
   return (
-    <div className="grad-night relative overflow-hidden px-6 pb-24 pt-[max(env(safe-area-inset-top),40px)] text-white">
+    <div className="grad-night relative overflow-hidden px-6 pb-24 pt-[max(env(safe-area-inset-top),40px)] text-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:items-center lg:px-16 lg:pb-16">
       <div className="absolute -right-16 -top-20 h-64 w-64 rounded-full bg-coral/50 blur-3xl" aria-hidden />
       <div className="absolute -left-20 top-24 h-56 w-56 rounded-full bg-violet/50 blur-3xl" aria-hidden />
-      <div className="relative mx-auto max-w-md">{children}</div>
+      <div className="relative mx-auto max-w-md lg:mx-0 lg:max-w-lg">{children}</div>
     </div>
   );
 }
 
 function Welcome() {
   return (
-    <div className="min-h-dvh">
+    <div className="min-h-dvh lg:grid lg:grid-cols-2">
       <Hero>
         <LogoMark size={64} />
-        <h1 className="mt-6 text-[40px] font-extrabold leading-[1.02] tracking-[-0.04em]">Een oppas,<br />gewoon om<br />de hoek.</h1>
+        <h1 className="mt-6 text-[40px] font-extrabold leading-[1.02] tracking-[-0.04em] lg:text-[64px]">Een oppas,<br />gewoon om<br />de hoek.</h1>
         <p className="mt-4 text-[17px] text-white/75">{APP_NAME} · {APP_SUBTITLE}. Besloten, alleen op uitnodiging. Geen kosten, geen commissie.</p>
       </Hero>
-      <div className="rise relative mx-auto -mt-14 max-w-md space-y-3 px-5 pb-10">
+      <div className="rise relative mx-auto -mt-14 max-w-md space-y-3 px-5 pb-10 lg:my-auto lg:mt-0 lg:flex lg:min-h-dvh lg:w-full lg:flex-col lg:justify-center lg:py-16">
         <div className="card space-y-3 shadow-float">
           <Link href="/login" className="btn-primary w-full"><Mail size={18} /> Inloggen met e-mail</Link>
           <p className="text-center text-sm text-ink-soft">Nieuw? Je hebt een uitnodigingslink nodig van de beheerder of iemand uit je huishouden.</p>
@@ -106,16 +94,16 @@ function PersonaPicker() {
   const [list, setList] = useState<Persona[] | null>(null);
   useEffect(() => { backend.personas!().then(setList); }, [backend]);
   return (
-    <div className="min-h-dvh">
+    <div className="min-h-dvh lg:grid lg:grid-cols-2">
       <Hero>
         <div className="flex items-center gap-3">
           <LogoMark size={48} />
           <span className="badge bg-white/15 text-white backdrop-blur"><Sparkles size={13} /> Demo</span>
         </div>
-        <h1 className="mt-6 text-[36px] font-extrabold leading-[1.04] tracking-[-0.04em]">{APP_NAME}</h1>
+        <h1 className="mt-6 text-[36px] font-extrabold leading-[1.04] tracking-[-0.04em] lg:text-[56px]">{APP_NAME}</h1>
         <p className="mt-2 text-white/70">{APP_SUBTITLE} · alles draait in je eigen browser met verzonnen buren. Er gaan geen echte berichten de deur uit.</p>
       </Hero>
-      <div className="relative mx-auto -mt-16 max-w-md space-y-3 px-5 pb-10">
+      <div className="relative mx-auto -mt-16 max-w-md space-y-3 px-5 pb-10 lg:mt-0 lg:w-full lg:py-16">
         <div className="card p-2 shadow-float">
           <p className="px-3 pb-1 pt-3 text-[13px] font-bold uppercase tracking-wider text-ink-soft">Wie ben jij?</p>
           {!list ? <div className="space-y-2 p-2">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton h-16" />)}</div> : (
