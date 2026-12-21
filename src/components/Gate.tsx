@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ChevronRight, Hourglass, LogIn, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, ChevronRight, Hourglass, LogIn, ShieldCheck, Sparkles, UserPlus } from "lucide-react";
 import { APP_NAME, APP_SUBTITLE, DEMO } from "@/lib/config";
 import type { Persona } from "@/lib/backend/types";
 import { useApp } from "./AppProvider";
@@ -18,8 +18,7 @@ export function Gate({ children, allowPending = false }: { children: React.React
   if (bootError) return <Centered><p className="font-bold">De app kon niet starten.</p><p className="text-sm text-ink-soft">{bootError}</p></Centered>;
   if (!ready) return <Spinner label={DEMO ? "Demo starten… (de eerste keer een paar seconden)" : undefined} />;
   if (!uid) return DEMO ? <DemoEntry /> : <Welcome />;
-  if (!me) return <Centered><p className="font-bold">Je bent ingelogd, maar hebt nog geen account in de buurtapp.</p>
-    <p className="text-sm text-ink-soft">Open de uitnodigingslink die je van de beheerder of je huisgenoot kreeg.</p><SignOut /></Centered>;
+  if (!me) return <ToSignUp />;
   if (me.status === "paused") return <Centered><p className="font-bold">Je account is gepauzeerd.</p>
     <p className="text-sm text-ink-soft">Neem contact op met de beheerder van de buurtapp.</p><SignOut /></Centered>;
   if (me.status === "pending" && !allowPending) return <Centered>
@@ -31,6 +30,13 @@ export function Gate({ children, allowPending = false }: { children: React.React
     <SignOut />
   </Centered>;
   return <>{children}</>;
+}
+
+/** Ingelogd maar nog geen account: meteen door naar aanmelden. */
+function ToSignUp() {
+  const router = useRouter();
+  useEffect(() => { router.replace("/aanmelden"); }, [router]);
+  return <Spinner />;
 }
 
 function SignOut() {
@@ -82,7 +88,7 @@ function Welcome({ onDemo }: { onDemo?: () => void }) {
       <Hero>
         <LogoMark size={64} />
         <h1 className="mt-6 text-[40px] font-extrabold leading-[1.02] tracking-[-0.04em] lg:text-[64px]">Een oppas,<br />gewoon om<br />de hoek.</h1>
-        <p className="mt-4 text-[17px] text-white/80">{APP_NAME} · {APP_SUBTITLE}. Besloten, alleen op uitnodiging.</p>
+        <p className="mt-4 text-[17px] text-white/80">{APP_NAME} · {APP_SUBTITLE}. Voor en door buren.</p>
       </Hero>
       <div className="rise relative mx-auto -mt-14 max-w-md space-y-3 px-5 pb-10 lg:my-auto lg:mt-0 lg:flex lg:min-h-dvh lg:w-full lg:flex-col lg:justify-center lg:py-16">
         <div className="card space-y-3 shadow-float">
@@ -90,8 +96,9 @@ function Welcome({ onDemo }: { onDemo?: () => void }) {
             <p className="text-center text-sm text-ink-soft">Deze versie is nog niet gekoppeld aan de echte database. Je kunt de app bekijken met verzonnen buren.</p>
             <button className="btn-primary w-full" onClick={onDemo}><Sparkles size={18} /> Demo bekijken</button>
           </> : <>
-            <Link href="/login" className="btn-primary w-full"><LogIn size={18} /> Inloggen</Link>
-            <p className="text-center text-sm text-ink-soft">Nieuw? Je hebt een uitnodigingslink nodig van de beheerder of iemand uit je huishouden.</p>
+            <Link href="/aanmelden" className="btn-primary w-full"><UserPlus size={18} /> Account aanmaken</Link>
+            <Link href="/login" className="btn-ghost w-full"><LogIn size={18} /> Inloggen</Link>
+            <p className="text-center text-sm text-ink-soft">Oppas vragen kan als je in de wijk woont. Oppassen mag ook als je erbuiten woont, vanaf 16 jaar (jonger via je ouder).</p>
           </>}
         </div>
         <div className="flex items-center gap-3 rounded-[20px] border-2 border-ink bg-mint/15 p-4 text-sm"><ShieldCheck className="shrink-0 text-mint" size={22} />Telefoon, adres en achternaam deel je pas na een bevestigde afspraak.</div>

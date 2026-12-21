@@ -164,8 +164,10 @@ describe("kiezen, bevestigen en daarna", () => {
   test("sms stopt bij de maandlimiet", async () => {
     await ctx.db.exec(`update app_settings set sms_enabled = true, sms_monthly_limit_eur = 0.10, sms_cost_eur = 0.09`);
     // Ingrid wil sms. Twee meldingen: de eerste per sms, de tweede valt terug op e-mail.
-    await ctx.engine.notify([ID.ingrid], { kind: "test", title: "Een", body: "x", url: "/" }, { dedupe: "t1" });
-    await ctx.engine.notify([ID.ingrid], { kind: "test", title: "Twee", body: "x", url: "/" }, { dedupe: "t2" });
+    // Midden op de dag van vandaag, zodat de stille uren de test niet beïnvloeden.
+    const noon = new Date(`${todayLocal()}T11:00:00Z`);
+    await ctx.engine.notify([ID.ingrid], { kind: "test", title: "Een", body: "x", url: "/" }, { dedupe: "t1" }, noon);
+    await ctx.engine.notify([ID.ingrid], { kind: "test", title: "Twee", body: "x", url: "/" }, { dedupe: "t2" }, noon);
     const rows = (await log(ID.ingrid)).filter((n) => n.kind === "test");
     expect(rows.map((n) => [n.title, n.channel, n.status])).toEqual([
       ["Een", "sms", "gesimuleerd"], ["Twee", "email", "gesimuleerd"],
@@ -286,6 +288,31 @@ describe("onboarding en account", () => {
     expect(r2.status).toBe("active");
     const sem = await ctx.as<Row>(kid, "get_me");
     expect(sem.guardians.map((g: Row) => [g.first_name, g.approved])).toEqual([["Joost", true]]);
+  });
+
+  test("zelf aanmelden zonder uitnodiging: eigen huishouden, wijkregel en 16+ blijven", async () => {
+    const open = await ctx.as<Row>(null, "check_invite", { p_token: "" });
+    expect([open.valid, open.open, open.for_minor]).toEqual([true, true, false]);
+    const out = open.streets.find((s: Row) => s.outside);
+    const base = { p_token: "", p_last_name: "Open", p_phone: "", p_email: "", p_house_number: "" };
+    // Volwassen oppas van buiten de wijk: mag, maar geen oppas vragen.
+    const a = "00000000-0000-4000-8000-0000000000c1";
+    await ctx.db.query("insert into auth.users(id) values ($1)", [a]);
+    await expect(ctx.as(a, "accept_invite", { ...base, p_first_name: "Ada", p_birthdate: "1990-01-01", p_street_id: out.id, p_is_parent: true, p_is_sitter: true })).rejects.toThrow(/in de wijk/);
+    const r = await ctx.as<Row>(a, "accept_invite", { ...base, p_first_name: "Ada", p_birthdate: "1990-01-01", p_street_id: out.id, p_is_parent: false, p_is_sitter: true });
+    expect(r.status).toBe("active");
+    // Elk eigen huishouden, niet dat van een ander.
+    const hh = await ctx.db.query<Row>("select p.household_id, h.label from profiles p join households h on h.id = p.household_id where p.id = $1", [a]);
+    const joost = await ctx.db.query<Row>("select household_id from profiles where id = $1", [ID.joost]);
+    expect(hh.rows[0].household_id).not.toBe(joost.rows[0].household_id);
+    expect(hh.rows[0].label).toBe("Open");
+    // 16 of 17: zelf, actief. Jonger dan 16: niet zonder uitnodiging van een ouder.
+    const b = "00000000-0000-4000-8000-0000000000c2";
+    await ctx.db.query("insert into auth.users(id) values ($1)", [b]);
+    const inStreet = open.streets.find((s: Row) => !s.outside);
+    await expect(ctx.as(b, "accept_invite", { ...base, p_first_name: "Bo", p_birthdate: addDays(todayLocal(), -14 * 366), p_street_id: inStreet.id, p_is_parent: false, p_is_sitter: true })).rejects.toThrow(/jonger dan 16/);
+    const r2 = await ctx.as<Row>(b, "accept_invite", { ...base, p_first_name: "Bo", p_birthdate: addDays(todayLocal(), -16 * 366 - 2), p_street_id: inStreet.id, p_is_parent: false, p_is_sitter: true });
+    expect(r2.status).toBe("active");
   });
 
   test("gegevens exporteren en account verwijderen", async () => {

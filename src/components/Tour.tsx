@@ -170,7 +170,7 @@ export function tourSlides(me: Me, mode?: "ouder" | "oppas"): Slide[] {
   // Met twee rollen: alleen de slides van de modus waarin je zit.
   const parent = me.is_parent && (!me.is_sitter || mode !== "oppas");
   const sitter = me.is_sitter && (!me.is_parent || mode === "oppas");
-  const wijk = `${me.settings.wijk} · alleen buren, op uitnodiging`;
+  const wijk = `${me.settings.wijk} · voor en door buren`;
   const minor = me.age < 18;
   const out: Slide[] = [{
     key: "welkom", title: `Welkom, ${me.first_name}!`, bg: "grad",

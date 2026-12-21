@@ -10,8 +10,8 @@ export default function Login() {
     <Centered>
       <LogoMark size={64} />
       <h1 className="text-[28px] font-extrabold tracking-tight">Inloggen</h1>
-      <div className="card w-full text-left shadow-float"><SignInPanel next="/" allowCreate={false} /></div>
-      <p className="text-sm text-ink-soft">Nog geen account? Je hebt een uitnodiging nodig van de beheerder of iemand uit je huishouden.</p>
+      <div className="card w-full text-left shadow-float"><SignInPanel next="/" allowCreate /></div>
+      <p className="text-sm text-ink-soft">Nog geen account? Log gewoon in, daarna maak je in een paar stappen je account aan.</p>
       <Link href="/" className="text-sm font-semibold text-ink-soft underline underline-offset-4">Terug</Link>
     </Centered>
   );

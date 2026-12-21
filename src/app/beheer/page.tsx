@@ -65,7 +65,7 @@ function Invites({ d }: { d: Overview }) {
   return (
     <>
       <div className="card space-y-2">
-        <p className="text-sm text-ink-soft">Eén uitnodiging per huishouden. De link werkt één keer en 30 dagen lang. Huisgenoten en tieners nodigt het huishouden daarna zelf uit.</p>
+        <p className="text-sm text-ink-soft">Iedereen kan zich ook zelf aanmelden via de website. Met een uitnodiging kun je iemand persoonlijk welkom heten; de link werkt één keer en 30 dagen lang. Tieners onder de 16 komen binnen via een uitnodiging van hun ouder.</p>
         <input className="input" placeholder="Naam huishouden, bv. Fam. de Vries" value={label} onChange={(e) => setLabel(e.target.value)} />
         <button className="btn-primary w-full" onClick={async () => {
           const r = await act(() => backend.call<{ token: string }>("admin_create_invite", { p_label: label }), "Uitnodiging gemaakt.");

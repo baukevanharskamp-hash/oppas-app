@@ -15,7 +15,7 @@ function GoogleG() {
   );
 }
 
-/** Inloggen met Google of met een code per mail. Een account ontstaat alleen via een uitnodiging. */
+/** Inloggen met Google of met een code per mail. Wie nog geen account heeft, gaat daarna naar aanmelden. */
 export function SignInPanel({ next, allowCreate }: { next: string; allowCreate: boolean }) {
   const { backend, ready, toast, refresh } = useApp();
   const [email, setEmail] = useState("");

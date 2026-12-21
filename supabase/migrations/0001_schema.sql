@@ -560,12 +560,19 @@ create or replace function public.check_invite(p_token text) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare v invites;
 begin
+  -- Zonder code: gewoon zelf aanmelden (open sinds dec 2026). Met code: uitnodiging van huisgenoot of ouder.
+  if coalesce(p_token, '') = '' then
+    return jsonb_build_object('valid', true, 'open', true, 'label', '', 'for_minor', false,
+      'wijk', (select wijk_name from app_settings), 'guardian_first_name', null,
+      'streets', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'name', name, 'outside', outside) order by outside, name)
+                           from streets where active), '[]'::jsonb));
+  end if;
   select * into v from invites where token = p_token;
   if v.id is null or v.used_at is not null or v.expires_at < now() then
     return jsonb_build_object('valid', false);
   end if;
   return jsonb_build_object(
-    'valid', true,
+    'valid', true, 'open', false,
     'label', v.label,
     'for_minor', v.for_minor,
     'wijk', (select wijk_name from app_settings),
@@ -633,9 +640,12 @@ declare
 begin
   if v_uid is null then raise exception 'Log eerst in.'; end if;
   if exists (select 1 from profiles where id = v_uid) then raise exception 'Je hebt al een account.'; end if;
-  select * into v from invites where token = p_token for update;
-  if v.id is null or v.used_at is not null or v.expires_at < now() then
-    raise exception 'Deze uitnodiging is niet (meer) geldig.';
+  -- Zonder code meld je je gewoon zelf aan; met code hoor je bij het huishouden van wie je uitnodigde.
+  if coalesce(p_token, '') <> '' then
+    select * into v from invites where token = p_token for update;
+    if v.id is null or v.used_at is not null or v.expires_at < now() then
+      raise exception 'Deze uitnodiging is niet (meer) geldig.';
+    end if;
   end if;
   if p_street_name is not null then p_street_id := coalesce(street_for(p_street_name), p_street_id); end if;
   if not exists (select 1 from streets where id = p_street_id and active) then
@@ -645,8 +655,8 @@ begin
   if v_age < 12 then raise exception 'Je moet minstens 12 jaar zijn.'; end if;
   -- 12–15: alleen via een uitnodiging van een ouder/verzorger, die het account goedkeurt.
   -- 16–17: maken en beheren hun account zelf. Een ouder koppelen mag, maar hoeft niet. Oppas vragen kan vanaf 18.
-  if v_age < 16 and (not v.for_minor or v.guardian_id is null) then
-    raise exception 'Tieners van 12 tot 16 melden zich aan via een uitnodiging van hun ouder/verzorger.';
+  if v_age < 16 and (v.id is null or not v.for_minor or v.guardian_id is null) then
+    raise exception 'Ben je jonger dan 16? Vraag je ouder/verzorger om in de app een uitnodiging voor je te maken.';
   end if;
   if v_age < 16 then v_status := 'pending'; end if;
   if v_age < 18 then
@@ -658,7 +668,7 @@ begin
 
   v_household := v.household_id;
   if v_household is null then
-    insert into households(label) values (v.label) returning id into v_household;
+    insert into households(label) values (coalesce(nullif(v.label, ''), nullif(trim(p_last_name), ''), trim(p_first_name))) returning id into v_household;
   end if;
 
   insert into profiles(id, household_id, first_name, street_id, is_parent, is_sitter, status)
@@ -676,7 +686,7 @@ begin
     -- 16 of 17 via de uitnodiging van een ouder: gekoppeld (meekijken), maar zonder goedkeuring vooraf.
     insert into guardian_links(minor_id, guardian_id, approved_at) values (v_uid, v.guardian_id, now());
   end if;
-  update invites set used_at = now(), used_by = v_uid where id = v.id;
+  if v.id is not null then update invites set used_at = now(), used_by = v_uid where id = v.id; end if;
   return jsonb_build_object('id', v_uid, 'status', v_status);
 end $$;
 
