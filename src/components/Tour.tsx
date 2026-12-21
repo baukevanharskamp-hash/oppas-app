@@ -14,7 +14,7 @@ interface Slide { key: string; title: string; text: string; bg: string; art: Rea
 
 function Phone({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mx-auto w-[230px] origin-center scale-[.86] rounded-[34px] border-[6px] border-ink/90 bg-bg p-3 shadow-[0_30px_60px_-20px_rgba(0,0,0,.45)]">
+    <div className="mx-auto w-[230px] origin-center scale-[.86] rounded-[22px] border-[6px] border-ink/90 bg-bg p-3 shadow-[0_30px_60px_-20px_rgba(0,0,0,.45)]">
       <div className="mx-auto mb-2 h-1.5 w-14 rounded-full bg-ink/15" />
       <div className="space-y-2">{children}</div>
     </div>
@@ -176,14 +176,14 @@ export function tourSlides(me: Me): Slide[] {
   if (me.is_parent) out.push(
     { key: "vragen", title: "Oppas vragen in drie tikken", bg: "grad", text: "Kies een dag, een tijdvak en het aantal kinderen. Wekelijks terugkerend kan ook, en bij spoed vinken we dat aan.", art: ART.vragen },
     { key: "matching", title: "Alleen wie echt kan, krijgt een seintje", bg: "bg-violet", text: "De app kijkt naar ieders rooster, leeftijd, tarief en eindtijden. Buren die niet passen, worden niet lastiggevallen.", art: ART.matching },
-    { key: "kiezen", title: "Kies uit de reacties", bg: "bg-sky", text: "Je ziet wie kan, met ervaring en tarief. Jij kiest, de oppas bevestigt.", art: ART.kiezen },
+    { key: "kiezen", title: "Kies uit de reacties", bg: "bg-sun", text: "Je ziet wie kan, met ervaring en tarief. Jij kiest, de oppas bevestigt.", art: ART.kiezen },
     { key: "contact", title: "Pas na bevestigen: nummer en adres", bg: "bg-mint", text: "Dan kun je direct bellen of appen. Tot die tijd blijven telefoon, achternaam en huisnummer privé.", art: ART.contact },
     { key: "betalen", title: "Uren bevestigen, zelf betalen", bg: "grad", text: "Na afloop zien jullie allebei dezelfde uren en hetzelfde bedrag. Betalen doe je rechtstreeks aan de oppas.", art: ART.betalen },
   );
   if (me.is_sitter) out.push(
     { key: "rooster", title: minor ? "Vul in wanneer je kunt" : "Jouw rooster, jouw regels", bg: "bg-violet", text: "Tik de blokken aan waarop je meestal kunt. Je krijgt alleen verzoeken die daarin passen.", art: ART.rooster },
     { key: "melding", title: "Een seintje als je nodig bent", bg: "grad", text: "Zoekt een buur een oppas die bij jou past? Dan krijg je een melding. Geen zin of geen tijd? Gewoon nee zeggen mag.", art: ART.melding },
-    { key: "jazeggen", title: "Ja zeggen, gekozen worden, bevestigen", bg: "bg-sky", text: "Zeg je ja, dan kan de ouder jou kiezen. Bevestig je daarna, dan staat de afspraak vast.", art: ART.jazeggen },
+    { key: "jazeggen", title: "Ja zeggen, gekozen worden, bevestigen", bg: "bg-sun", text: "Zeg je ja, dan kan de ouder jou kiezen. Bevestig je daarna, dan staat de afspraak vast.", art: ART.jazeggen },
     { key: "uren", title: "Uren doorgeven en betaald worden", bg: "bg-mint", text: "Na het oppassen geef je je uren door. Is de ouder akkoord, dan stuur je met één tik een betaalverzoek.", art: ART.uren },
   );
   if (minor) out.push({ key: "tiener", title: "Je ouder kijkt mee", bg: "bg-violet", text: "Je ouder keurt je account goed, kiest hoe laat je thuis moet zijn en krijgt een kopie van je berichten. Zo is het voor iedereen veilig.", art: ART.tiener });
@@ -226,7 +226,7 @@ function TourSlides({ slides, onClose }: { slides: Slide[]; onClose: () => void 
   }, [i, slides.length, onClose]);
   return (
     <div className="animate-fade fixed inset-0 z-[60] flex items-stretch justify-center bg-black/50 backdrop-blur-sm lg:items-center" role="dialog" aria-modal="true" aria-label="Rondleiding">
-      <div className="relative flex w-full flex-col overflow-hidden bg-bg lg:h-[760px] lg:max-w-[440px] lg:rounded-[36px] lg:shadow-float">
+      <div className="relative flex w-full flex-col overflow-hidden bg-bg lg:h-[760px] lg:max-w-[440px] lg:rounded-[22px] lg:shadow-float">
         <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-5 pt-[max(env(safe-area-inset-top),16px)] text-white">
           <span className="text-sm font-bold text-white/80">{i + 1} / {slides.length}</span>
           <button className="rounded-full bg-white/20 px-4 py-2 text-sm font-bold backdrop-blur" onClick={onClose}>Overslaan</button>
@@ -235,7 +235,7 @@ function TourSlides({ slides, onClose }: { slides: Slide[]; onClose: () => void 
           onScroll={(e) => { const el = e.currentTarget; const n = Math.round(el.scrollLeft / el.clientWidth); if (n !== i) setI(n); }}>
           {slides.map((sl, n) => (
             <section key={sl.key} className="flex w-full shrink-0 snap-center flex-col" aria-hidden={n !== i}>
-              <div className={`flex h-[60%] items-center justify-center overflow-hidden rounded-b-[44px] px-6 pt-14 ${sl.bg}`}>{n === i || Math.abs(n - i) === 1 ? sl.art : null}</div>
+              <div className={`flex h-[60%] items-center justify-center overflow-hidden rounded-b-[36px] border-b-[3px] border-ink px-6 pt-14 ${sl.bg}`}>{n === i || Math.abs(n - i) === 1 ? sl.art : null}</div>
               <div className="flex flex-1 flex-col px-7 pt-7">
                 <h2 className="text-[28px] font-extrabold leading-[1.1] tracking-[-0.03em]">{sl.title}</h2>
                 <p className="mt-3 text-[16px] leading-relaxed text-ink-soft">{sl.text}</p>

@@ -51,7 +51,7 @@ export function Spinner({ label }: { label?: string }) {
 
 export function Empty({ children, icon }: { children: React.ReactNode; icon?: React.ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-[28px] border border-dashed border-line px-6 py-8 text-center text-[15px] text-ink-soft">
+    <div className="flex flex-col items-center gap-3 rounded-[22px] border border-dashed border-line px-6 py-8 text-center text-[15px] text-ink-soft">
       {icon && <span className="icon-tile bg-card-2 text-ink-soft">{icon}</span>}
       {children}
     </div>
@@ -71,17 +71,17 @@ export function Section({ title, children, id, action }: { title: string; childr
 }
 
 const GRADS = [
-  ["#ffb199", "#ff5b3a"], ["#a5b4fc", "#7c6cf6"], ["#86efac", "#22a06b"],
-  ["#fde68a", "#f59e0b"], ["#7dd3fc", "#3b82f6"], ["#f9a8d4", "#db2777"],
+  ["#f2b134", "#2a2118"], ["#e4572e", "#ffffff"], ["#6f9b6a", "#ffffff"],
+  ["#7fb3d5", "#2a2118"], ["#6a7fd0", "#ffffff"], ["#f4a6a0", "#2a2118"],
 ];
 
 export function Avatar({ name, url, size = 48 }: { name: string; url?: string | null; size?: number }) {
   const [a, b] = GRADS[(name.charCodeAt(0) + (name.charCodeAt(1) || 0)) % GRADS.length];
   // eslint-disable-next-line @next/next/no-img-element
-  if (url) return <img src={url} alt="" width={size} height={size} className="shrink-0 rounded-full object-cover ring-2 ring-card" style={{ width: size, height: size }} />;
+  if (url) return <img src={url} alt="" width={size} height={size} className="shrink-0 rounded-full border-[2px] border-[#2a2118] object-cover" style={{ width: size, height: size }} />;
   return (
-    <span className="flex shrink-0 items-center justify-center rounded-full font-extrabold text-white ring-2 ring-card"
-      style={{ width: size, height: size, fontSize: size / 2.5, background: `linear-gradient(135deg, ${a}, ${b})` }}>
+    <span className="flex shrink-0 items-center justify-center rounded-full border-[2px] border-[#2a2118] font-display font-extrabold"
+      style={{ width: size, height: size, fontSize: size / 2.4, background: a, color: b }}>
       {name.slice(0, 1).toUpperCase()}
     </span>
   );
@@ -127,7 +127,7 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
   if (!open || typeof document === "undefined") return null;
   return createPortal(
     <div className="animate-fade fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm sm:items-center" onClick={onClose}>
-      <div className="animate-sheet max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[32px] border border-line bg-card p-6 pb-[max(env(safe-area-inset-bottom),24px)] shadow-float sm:rounded-[32px]"
+      <div className="animate-sheet max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[22px] border-[2.5px] border-ink bg-card p-6 pb-[max(env(safe-area-inset-bottom),24px)] shadow-float sm:rounded-[22px]"
         onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={title}>
         <div className="mx-auto -mt-2 mb-4 h-1.5 w-10 rounded-full bg-ink/15 sm:hidden" />
         <div className="mb-4 flex items-center justify-between gap-3">
@@ -173,17 +173,17 @@ export function BottomNav() {
   const Tab = ({ href, label, Icon }: (typeof left)[number]) => {
     const on = href === "/" ? path === "/" : path.startsWith(href);
     return (
-      <Link href={href} className={`pressable flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-bold ${on ? "text-coral" : "text-ink-soft"}`}>
-        <Icon size={22} strokeWidth={on ? 2.6 : 2} />{label}
+      <Link href={href} className={`pressable flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-[18px] text-[11px] font-extrabold ${on ? "text-coral" : "text-ink"}`}>
+        <Icon size={22} strokeWidth={2.4} />{label}
       </Link>
     );
   };
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(env(safe-area-inset-bottom),12px)] lg:hidden">
-      <div className="mx-auto flex max-w-md items-center gap-1 rounded-full border border-line bg-[var(--glass)] p-1.5 shadow-float backdrop-blur-2xl backdrop-saturate-150">
+      <div className="mx-auto flex max-w-md items-center gap-1 rounded-[24px] border-[2.5px] border-ink bg-card p-1.5 shadow-float">
         {left.map((t) => <Tab key={t.href} {...t} />)}
         {mode === "ouder" && (
-          <Link href="/verzoek/nieuw" aria-label="Oppas vragen" className="pressable grad mx-1 flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-white shadow-[0_10px_24px_-8px_var(--coral)]">
+          <Link href="/verzoek/nieuw" aria-label="Oppas vragen" className="pressable grad mx-1 flex h-14 w-14 shrink-0 -rotate-3 items-center justify-center rounded-[18px] border-[2.5px] border-ink text-white shadow-card">
             <Plus size={28} strokeWidth={2.6} />
           </Link>
         )}
@@ -208,14 +208,12 @@ function showNav(me: ReturnType<typeof useApp>["me"], path: string) {
 
 export function LogoMark({ size = 72 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" className="drop-shadow-[0_14px_24px_rgba(255,91,58,.35)]">
-      <defs>
-        <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ff9a3c" /><stop offset="1" stopColor="#ff5b3a" /></linearGradient>
-      </defs>
-      <rect width="64" height="64" rx="20" fill="url(#lg)" />
-      <path d="M15 33 32 19l17 14v15a3 3 0 0 1-3 3H18a3 3 0 0 1-3-3z" fill="#fff" fillOpacity=".95" />
-      <circle cx="32" cy="36" r="5.5" fill="#ff5b3a" />
-      <path d="M24.5 51c1-4.6 3.9-7.5 7.5-7.5s6.5 2.9 7.5 7.5" fill="#ff5b3a" />
+    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" className="-rotate-3">
+      <rect x="4" y="5" width="56" height="56" rx="16" fill="#2a2118" />
+      <rect x="2" y="2" width="56" height="56" rx="16" fill="#f2b134" stroke="#2a2118" strokeWidth="3" />
+      <path d="M14 31 30 17l16 14v15a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3z" fill="#e4572e" stroke="#2a2118" strokeWidth="3" strokeLinejoin="round" />
+      <path d="M25 49v-7a5 5 0 0 1 10 0v7" fill="#fff" stroke="#2a2118" strokeWidth="3" strokeLinejoin="round" />
+      <path d="M44 12c2 3 5 4 8 3M47 8l1 4" stroke="#2a2118" strokeWidth="2.5" strokeLinecap="round" fill="none" />
     </svg>
   );
 }
@@ -234,7 +232,7 @@ export function SideNav() {
     ...(me.is_admin ? [{ href: "/beheer", label: "Beheer", Icon: Settings2 }] : []),
   ];
   return (
-    <aside className="fixed inset-y-0 left-0 z-40 hidden w-72 flex-col border-r border-line bg-[var(--glass)] p-5 backdrop-blur-2xl lg:flex">
+    <aside className="fixed inset-y-0 left-0 z-40 hidden w-72 flex-col border-r-[2.5px] border-ink bg-bg-2 p-5 lg:flex">
       <Link href="/" className="flex items-center gap-3 px-2 py-2">
         <LogoMark size={44} />
         <span className="min-w-0"><span className="block truncate text-[15px] font-extrabold leading-tight tracking-tight">{APP_NAME}</span>
@@ -247,14 +245,14 @@ export function SideNav() {
         {items.map(({ href, label, Icon }) => {
           const on = href === "/" ? path === "/" : path.startsWith(href);
           return (
-            <Link key={href} href={href} className={`flex min-h-12 items-center gap-3 rounded-2xl px-4 text-[15px] font-bold transition ${on ? "bg-card text-ink shadow-card" : "text-ink-soft hover:bg-card/60 hover:text-ink"}`}>
+            <Link key={href} href={href} className={`flex min-h-12 items-center gap-3 rounded-[16px] px-4 font-display text-[15px] font-extrabold transition ${on ? "border-[2px] border-ink bg-card text-ink shadow-card" : "text-ink hover:bg-card/60"}`}>
               <Icon size={20} strokeWidth={on ? 2.5 : 2} className={on ? "text-coral" : ""} />{label}
             </Link>
           );
         })}
       </nav>
       {dual && <ModeSwitch compact />}
-      <Link href="/profiel" className={`flex items-center gap-3 rounded-2xl p-3 transition ${path.startsWith("/profiel") ? "bg-card shadow-card" : "hover:bg-card/60"}`}>
+      <Link href="/profiel" className={`flex items-center gap-3 rounded-2xl p-3 transition ${path.startsWith("/profiel") ? "border-[2px] border-ink bg-card shadow-card" : "hover:bg-card/60"}`}>
         <Avatar name={me.first_name} url={me.photo_url} size={40} />
         <span className="min-w-0 flex-1"><span className="block truncate font-bold">{me.first_name}</span><span className="block truncate text-xs text-ink-soft">{me.street}</span></span>
         <UserRound size={18} className="text-ink-soft" />
@@ -303,7 +301,7 @@ export function ModeSwitch({ compact = false }: { compact?: boolean }) {
       )}
       {busy && typeof document !== "undefined" && createPortal(
         <div className="animate-fade fixed inset-0 z-[70] flex flex-col items-center justify-center gap-5 bg-bg">
-          <span className="flex h-20 w-20 animate-pulse items-center justify-center rounded-[28px] grad text-white"><ArrowLeftRight size={34} /></span>
+          <span className="flex h-20 w-20 animate-pulse items-center justify-center rounded-[22px] grad text-white"><ArrowLeftRight size={34} /></span>
           <p className="text-xl font-extrabold tracking-tight">{to === "oppas" ? "Je gaat naar oppassen" : "Je gaat naar oppas zoeken"}</p>
         </div>, document.body)}
     </>

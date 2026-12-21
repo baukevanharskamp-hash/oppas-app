@@ -23,7 +23,7 @@ export function Gate({ children, allowPending = false }: { children: React.React
   if (me.status === "paused") return <Centered><p className="font-bold">Je account is gepauzeerd.</p>
     <p className="text-sm text-ink-soft">Neem contact op met de beheerder van de buurtapp.</p><SignOut /></Centered>;
   if (me.status === "pending" && !allowPending) return <Centered>
-    <span className="icon-tile h-20 w-20 rounded-[28px] bg-sun/20 text-amber-600"><Hourglass size={36} /></span>
+    <span className="icon-tile h-20 w-20 rounded-[22px] bg-sun/20 text-amber-600"><Hourglass size={36} /></span>
     <p className="text-xl font-extrabold tracking-tight">Welkom {me.first_name}! Je ouder/verzorger moet je account nog goedkeuren.</p>
     <p className="text-sm text-ink-soft">{me.guardians.map((g) => g.first_name).join(" of ")} heeft een melding gekregen. Zodra je bent goedgekeurd kunnen buren je zien.</p>
     <Link href="/beschikbaarheid" className="btn-primary w-full">Alvast je beschikbaarheid invullen</Link>
@@ -61,8 +61,8 @@ function Logo() {
 function Hero({ children }: { children: React.ReactNode }) {
   return (
     <div className="grad-night relative overflow-hidden px-6 pb-24 pt-[max(env(safe-area-inset-top),40px)] text-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:items-center lg:px-16 lg:pb-16">
-      <div className="absolute -right-16 -top-20 h-64 w-64 rounded-full bg-coral/50 blur-3xl" aria-hidden />
-      <div className="absolute -left-20 top-24 h-56 w-56 rounded-full bg-violet/50 blur-3xl" aria-hidden />
+      <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full border-[3px] border-ink bg-sun" aria-hidden />
+      <div className="absolute -left-8 bottom-10 h-24 w-24 rotate-12 rounded-[22px] border-[3px] border-ink bg-coral" aria-hidden />
       <div className="relative mx-auto max-w-md lg:mx-0 lg:max-w-lg">{children}</div>
     </div>
   );
@@ -82,7 +82,7 @@ function Welcome({ onDemo }: { onDemo?: () => void }) {
       <Hero>
         <LogoMark size={64} />
         <h1 className="mt-6 text-[40px] font-extrabold leading-[1.02] tracking-[-0.04em] lg:text-[64px]">Een oppas,<br />gewoon om<br />de hoek.</h1>
-        <p className="mt-4 text-[17px] text-white/75">{APP_NAME} · {APP_SUBTITLE}. Besloten, alleen op uitnodiging. Geen kosten, geen commissie.</p>
+        <p className="mt-4 text-[17px] text-white/80">{APP_NAME} · {APP_SUBTITLE}. Besloten, alleen op uitnodiging. Geen kosten, geen commissie.</p>
       </Hero>
       <div className="rise relative mx-auto -mt-14 max-w-md space-y-3 px-5 pb-10 lg:my-auto lg:mt-0 lg:flex lg:min-h-dvh lg:w-full lg:flex-col lg:justify-center lg:py-16">
         <div className="card space-y-3 shadow-float">
@@ -94,7 +94,7 @@ function Welcome({ onDemo }: { onDemo?: () => void }) {
             <p className="text-center text-sm text-ink-soft">Nieuw? Je hebt een uitnodigingslink nodig van de beheerder of iemand uit je huishouden.</p>
           </>}
         </div>
-        <div className="flex items-center gap-3 rounded-[24px] bg-mint/12 p-4 text-sm"><ShieldCheck className="shrink-0 text-mint" size={22} />Telefoon, adres en achternaam deel je pas na een bevestigde afspraak.</div>
+        <div className="flex items-center gap-3 rounded-[20px] border-2 border-ink bg-mint/15 p-4 text-sm"><ShieldCheck className="shrink-0 text-mint" size={22} />Telefoon, adres en achternaam deel je pas na een bevestigde afspraak.</div>
         <div className="flex justify-center gap-5 pt-2 text-sm font-semibold text-ink-soft"><Link href="/privacy">Privacy</Link><Link href="/huisregels">Huisregels</Link><Link href="/installeren">Installeren</Link></div>
       </div>
     </div>

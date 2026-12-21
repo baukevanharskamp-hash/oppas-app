@@ -196,7 +196,7 @@ function TikkieHelper({ b }: { b: Booking }) {
       <button className="btn-ghost w-full" onClick={() => setOpen(true)}><Banknote size={17} />Betaalverzoek via Tikkie of je bankapp</button>
       <Modal open={open} onClose={() => setOpen(false)} title="Betaalverzoek maken">
         <p className="mb-4 text-sm text-ink-soft">Tikkie en bankapps laten andere apps geen verzoek voor je aanmaken. Daarom staat alles hier klaar: tik op een regel om te kopiëren en plak het in je app.</p>
-        <div className="overflow-hidden rounded-[26px] border border-line bg-card shadow-card">
+        <div className="overflow-hidden rounded-[22px] border border-line bg-card shadow-card">
           <div className="grad px-5 pb-6 pt-5 text-center text-white">
             <p className="text-sm font-semibold text-white/80">Zo vul je het in</p>
             <button className="mt-1 text-[44px] font-extrabold leading-none tracking-tight" onClick={() => copy(amount, "Bedrag")}>€{amount}</button>

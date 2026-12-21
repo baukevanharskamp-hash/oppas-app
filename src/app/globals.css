@@ -1,37 +1,39 @@
 @import "tailwindcss";
-@import "@fontsource-variable/plus-jakarta-sans";
+@import "@fontsource-variable/nunito";
+@import "@fontsource-variable/bricolage-grotesque";
 
 /* Design-tokens. Licht en donker volgen het toestel. */
 :root {
-  --bg: #f5f4f1;
-  --bg-2: #ecebe6;
+  /* Stijl "warm en handgemaakt": papier, inkt, tomaat, mosterd, salie. */
+  --bg: #fbf4e6;
+  --bg-2: #f4ead6;
   --card: #ffffff;
-  --card-2: #f8f7f4;
-  --ink: #14182b;
-  --ink-soft: #5d6378;
-  --line: rgba(20, 24, 43, 0.08);
-  --coral: #ff5b3a;
-  --coral-2: #ff9a3c;
-  --violet: #7c6cf6;
-  --mint: #2fbf8f;
-  --sun: #ffc845;
-  --sky: #4aa8ff;
-  --glass: rgba(255, 255, 255, 0.72);
-  --shadow: 0 1px 2px rgba(20, 24, 43, 0.04), 0 8px 24px -12px rgba(20, 24, 43, 0.12);
-  --shadow-lg: 0 2px 6px rgba(20, 24, 43, 0.06), 0 24px 48px -20px rgba(20, 24, 43, 0.28);
+  --card-2: #f8efdd;
+  --ink: #2a2118;
+  --ink-soft: #6e6152;
+  --line: #2a2118;
+  --coral: #e4572e;   /* tomaat: hoofdactie */
+  --coral-2: #ec7650;
+  --violet: #6a7fd0;  /* korenbloem */
+  --mint: #6f9b6a;    /* salie */
+  --sun: #f2b134;     /* mosterd */
+  --sky: #7fb3d5;
+  --glass: #ffffff;
+  --shadow: 3px 3px 0 var(--ink);
+  --shadow-lg: 5px 5px 0 var(--ink);
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0c0e16;
-    --bg-2: #141724;
-    --card: #171a28;
-    --card-2: #1e2233;
-    --ink: #f2f3f8;
-    --ink-soft: #9aa0b8;
-    --line: rgba(255, 255, 255, 0.08);
-    --glass: rgba(23, 26, 40, 0.72);
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px -12px rgba(0, 0, 0, 0.6);
-    --shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.4), 0 24px 48px -20px rgba(0, 0, 0, 0.8);
+    --bg: #1d1813;
+    --bg-2: #241e18;
+    --card: #2a231c;
+    --card-2: #332a21;
+    --ink: #fbf4e6;
+    --ink-soft: #c9bba6;
+    --line: #fbf4e6;
+    --glass: #2a231c;
+    --shadow: 3px 3px 0 #000;
+    --shadow-lg: 5px 5px 0 #000;
   }
 }
 
@@ -50,7 +52,8 @@
   --color-sun: var(--sun);
   --color-sky: var(--sky);
   --color-surface: var(--bg);
-  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: "Nunito Variable", ui-rounded, ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
   --shadow-card: var(--shadow);
   --shadow-float: var(--shadow-lg);
 }
@@ -62,20 +65,17 @@ body {
   font-family: var(--font-sans);
   font-size: 16px;
   line-height: 1.5;
-  font-feature-settings: "ss01", "cv11";
+  font-weight: 500;
   -webkit-font-smoothing: antialiased;
 }
 input, select, textarea { font-size: 16px; }
+/* Koppen in een eigenwijze letter, zoals een buurtkrant. */
+h1, h2, h3, .font-display { font-family: var(--font-display); font-variation-settings: "opsz" 48; }
 :focus-visible { outline: 3px solid color-mix(in oklab, var(--coral) 70%, transparent); outline-offset: 2px; }
 ::selection { background: color-mix(in oklab, var(--coral) 30%, transparent); }
 
 /* Zachte achtergrondgloed bovenaan elke pagina */
-.glow {
-  background:
-    radial-gradient(60% 50% at 0% 0%, color-mix(in oklab, var(--coral) 22%, transparent) 0%, transparent 70%),
-    radial-gradient(50% 45% at 100% 0%, color-mix(in oklab, var(--violet) 22%, transparent) 0%, transparent 70%),
-    radial-gradient(40% 40% at 60% 10%, color-mix(in oklab, var(--sun) 18%, transparent) 0%, transparent 70%);
-}
+.glow { background: none; }
 
 @keyframes rise { from { opacity: 0; transform: translateY(8px) scale(.99); } to { opacity: 1; transform: none; } }
 @keyframes sheet { from { transform: translateY(100%); } to { transform: none; } }
@@ -91,27 +91,30 @@ input, select, textarea { font-size: 16px; }
 @utility animate-fade { animation: fade .25s ease both; }
 @utility skeleton {
   background: linear-gradient(90deg, var(--card) 25%, var(--card-2) 50%, var(--card) 75%);
-  background-size: 200% 100%; animation: shimmer 1.4s linear infinite; border-radius: 24px;
+  background-size: 200% 100%; animation: shimmer 1.4s linear infinite; border-radius: 20px; border: 2px solid color-mix(in oklab, var(--ink) 15%, transparent);
 }
 @utility grad {
-  background-image: linear-gradient(135deg, var(--coral) 0%, var(--coral-2) 100%);
+  background-color: var(--coral);
 }
+/* Donkere 'krantenkop'-vlakken: inktkleur met een krabbel. */
 @utility grad-night {
-  background-image: radial-gradient(120% 120% at 100% 0%, #3b2f8f 0%, transparent 55%), linear-gradient(160deg, #1b1f3a 0%, #0f1222 100%);
+  background-color: #2a2118;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='60' viewBox='0 0 160 60'%3E%3Cpath d='M6 44c18-30 30 12 48-14s30 18 52-10 30 8 48-6' fill='none' stroke='%23f2b134' stroke-width='4' stroke-linecap='round' stroke-opacity='.55'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px top 14px; background-size: 140px;
 }
-@utility pressable { @apply transition-transform duration-150 active:scale-[.97]; }
-@utility btn { @apply pressable inline-flex min-h-13 items-center justify-center gap-2 rounded-2xl px-5 font-bold tracking-tight disabled:opacity-40 disabled:active:scale-100; }
-@utility btn-primary { @apply btn grad text-white shadow-[0_10px_24px_-10px_var(--coral)]; }
-@utility btn-ink { @apply btn bg-ink text-bg; }
-@utility btn-ghost { @apply btn border border-line bg-card text-ink shadow-card; }
-@utility btn-danger { @apply btn border border-red-500/20 bg-red-500/8 text-red-600; }
-@utility card { @apply rounded-[28px] border border-line bg-card p-5 shadow-card; }
-@utility input { @apply min-h-13 w-full rounded-2xl border border-line bg-card-2 px-4 text-ink outline-none transition placeholder:text-ink-soft/60 focus:border-coral focus:bg-card focus:ring-4 focus:ring-coral/15; }
-@utility label { @apply mb-1.5 block text-[13px] font-semibold text-ink-soft; }
-@utility chip { @apply pressable inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-line bg-card px-4 text-sm font-semibold text-ink shadow-card; }
-@utility chip-on { @apply chip border-transparent bg-ink text-bg shadow-float; }
-@utility badge { @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold; }
-@utility icon-tile { @apply flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl; }
+@utility pressable { @apply transition-transform duration-100 active:translate-x-[2px] active:translate-y-[2px]; }
+@utility btn { @apply pressable inline-flex min-h-13 items-center justify-center gap-2 rounded-[16px] border-[2.5px] border-ink px-5 font-display font-extrabold shadow-card disabled:opacity-40 disabled:active:scale-100; }
+@utility btn-primary { @apply btn grad text-white; }
+@utility btn-ink { @apply btn bg-sun text-[#2a2118]; }
+@utility btn-ghost { @apply btn bg-card text-ink; }
+@utility btn-danger { @apply btn bg-[#fde2d8] text-[#b3361a]; }
+@utility card { @apply rounded-[20px] border-[2.5px] border-ink bg-card p-5 shadow-card; }
+@utility input { @apply min-h-13 w-full rounded-[14px] border-[2px] border-ink bg-card px-4 font-semibold text-ink outline-none transition placeholder:font-medium placeholder:text-ink-soft/60 focus:shadow-card; }
+@utility label { @apply mb-1.5 block text-[13px] font-bold text-ink; }
+@utility chip { @apply pressable inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border-[2px] border-ink bg-card px-4 text-sm font-bold text-ink; }
+@utility chip-on { @apply chip bg-sun text-[#2a2118] shadow-card; }
+@utility badge { @apply inline-flex -rotate-2 items-center gap-1.5 rounded-full border-[2px] border-current px-2.5 py-0.5 font-display text-xs font-extrabold; }
+@utility icon-tile { @apply flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] border-[2px] border-ink; }
 
 @keyframes tour-pop { from { opacity: 0; transform: translateY(10px) scale(.94); } to { opacity: 1; transform: none; } }
 .tour-pop { animation: tour-pop .5s cubic-bezier(.2,.9,.2,1) both; }

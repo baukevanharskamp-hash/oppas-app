@@ -61,9 +61,8 @@ function Dashboard() {
       <div className="space-y-5">
       {/* Volgende afspraak als hero */}
       {next && nextOther && (
-        <Link href="/afspraken" className="pressable grad-night relative block overflow-hidden rounded-[32px] p-6 text-white shadow-float">
-          <div className="absolute -right-10 -top-12 h-44 w-44 rounded-full bg-coral/60 blur-3xl" aria-hidden />
-          <div className="absolute -bottom-16 left-10 h-40 w-40 rounded-full bg-violet/50 blur-3xl" aria-hidden />
+        <Link href="/afspraken" className="pressable grad-night relative block overflow-hidden rounded-[22px] border-[2.5px] border-ink p-6 text-white shadow-[var(--shadow)]">
+          <div className="absolute -right-8 -top-8 h-28 w-28 rounded-full border-[3px] border-ink bg-sun" aria-hidden />
           <div className="relative">
             <div className="flex items-center justify-between">
               <span className="badge bg-white/15 text-white backdrop-blur"><Clock3 size={13} /> {countdown(next)}</span>
@@ -90,8 +89,8 @@ function Dashboard() {
       ))}
 
       {isParent && !next && (
-        <Link href="/verzoek/nieuw" className="pressable grad relative flex items-center gap-4 overflow-hidden rounded-[32px] p-6 text-white shadow-[0_20px_40px_-18px_var(--coral)]">
-          <div className="absolute -right-6 -top-10 h-36 w-36 rounded-full bg-white/20 blur-2xl" aria-hidden />
+        <Link href="/verzoek/nieuw" className="pressable grad relative flex items-center gap-4 overflow-hidden rounded-[22px] p-6 text-white border-[2.5px] border-ink shadow-[var(--shadow)]">
+          <div className="absolute -right-6 -top-8 h-24 w-24 rounded-full border-[3px] border-ink bg-sun" aria-hidden />
           <span className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-white/25 backdrop-blur"><Plus size={30} strokeWidth={2.6} /></span>
           <span className="relative"><span className="block text-[22px] font-extrabold tracking-tight">Oppas vragen</span><span className="text-[15px] text-white/85">In drie tikken geregeld</span></span>
         </Link>
