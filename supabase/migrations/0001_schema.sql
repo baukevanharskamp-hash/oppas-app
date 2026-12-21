@@ -22,7 +22,13 @@ create table public.app_settings (
   reminder_hour int not null default 19 check (reminder_hour between 12 and 22),
   -- Verzoeken van de beheerder gaan voor: een gelijktijdig verzoek van een ander gaat
   -- zoveel minuten later naar oppassers die het verzoek van de beheerder nog open hebben (0 = uit).
-  admin_priority_minutes int not null default 30 check (admin_priority_minutes between 0 and 240)
+  admin_priority_minutes int not null default 30 check (admin_priority_minutes between 0 and 240),
+  -- Bijdrage voor de app: zoveel euro per geslaagde oppasbeurt, te betalen door de ouder (0 = uit).
+  fee_eur numeric(5,2) not null default 1 check (fee_eur between 0 and 20),
+  -- bunq.me-naam van de beheerder, bv. 'JanJansen' voor bunq.me/JanJansen. Leeg = geen betaalknop.
+  bunq_me text not null default '' check (bunq_me ~ '^[A-Za-z0-9._-]{0,40}$'),
+  -- Alleen afspraken na dit moment tellen mee.
+  fee_since timestamptz not null default now()
 );
 insert into public.app_settings default values;
 
@@ -66,6 +72,7 @@ create table public.profiles (
   status text not null default 'active' check (status in ('pending', 'active', 'paused')),
   photo_url text,
   contact_channels text[] not null default array['push', 'email', 'sms'],
+  donation_asked_at timestamptz,
   created_at timestamptz not null default now()
 );
 
@@ -223,6 +230,15 @@ create table public.hours_claims (
   answer_note text not null default '',
   paid_at timestamptz,
   created_at timestamptz not null default now()
+);
+
+-- Bijdragen die de beheerder als betaald (of kwijtgescholden) heeft afgevinkt.
+create table public.booking_fees (
+  booking_id uuid primary key references public.bookings(id) on delete cascade,
+  amount numeric(5,2) not null,
+  status text not null check (status in ('betaald', 'kwijtgescholden')),
+  marked_by uuid references public.profiles(id) on delete set null,
+  marked_at timestamptz not null default now()
 );
 
 create table public.private_feedback (
@@ -383,6 +399,7 @@ alter table public.request_matches enable row level security;
 alter table public.responses enable row level security;
 alter table public.bookings enable row level security;
 alter table public.private_feedback enable row level security;
+alter table public.booking_fees enable row level security;
 alter table public.hours_claims enable row level security;
 alter table public.reports enable row level security;
 alter table public.notification_log enable row level security;
@@ -1351,6 +1368,97 @@ end $$;
 
 -- ---------------------------------------------------------------- beheer
 
+-- ---------------------------------------------------------------- bijdrage voor de app
+
+-- Vaste betaalcode per ouder, zodat de beheerder een betaling in bunq kan herkennen.
+create or replace function public.fee_code(p_user uuid) returns text
+language sql immutable as $$
+  select 'OPPAS-' || upper(substr(md5(p_user::text), 1, 5))
+$$;
+
+-- Geslaagde oppasbeurten waarvoor nog een bijdrage openstaat.
+create or replace function public.open_fees(p_parent uuid)
+returns table (booking_id uuid, date date, sitter_first_name text, amount numeric)
+language sql stable security definer set search_path = public as $$
+  select b.id, o.date, sp.first_name, s.fee_eur
+  from bookings b
+  join request_occurrences o on o.id = b.occurrence_id
+  join requests r on r.id = b.request_id
+  join profiles sp on sp.id = b.sitter_id
+  join profiles pp on pp.id = b.parent_id
+  cross join app_settings s
+  where b.parent_id = p_parent and b.status in ('bevestigd', 'afgerond')
+    and s.fee_eur > 0 and not pp.is_admin
+    and b.confirmed_at >= s.fee_since
+    and upper(slot_range(o.date, r.start_time, r.end_time)) < now()
+    and not exists (select 1 from booking_fees f where f.booking_id = b.id)
+  order by o.date
+$$;
+
+create or replace function public.successful_bookings(p_parent uuid) returns int
+language sql stable security definer set search_path = public as $$
+  select count(*)::int from bookings b
+  join request_occurrences o on o.id = b.occurrence_id join requests r on r.id = b.request_id
+  where b.parent_id = p_parent and b.status in ('bevestigd', 'afgerond')
+    and upper(slot_range(o.date, r.start_time, r.end_time)) < now()
+$$;
+
+create or replace function public.my_fees() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare v_uid uuid := require_member(); v_set app_settings;
+begin
+  select * into v_set from app_settings;
+  return jsonb_build_object(
+    'fee_eur', v_set.fee_eur, 'bunq_me', v_set.bunq_me, 'code', fee_code(v_uid),
+    'open', coalesce((select jsonb_agg(to_jsonb(f)) from open_fees(v_uid) f), '[]'),
+    'open_amount', coalesce((select sum(amount) from open_fees(v_uid)), 0),
+    'donation_due', v_set.bunq_me <> '' and successful_bookings(v_uid) >= 3
+      and (select donation_asked_at is null and not is_admin from profiles where id = v_uid));
+end $$;
+
+create or replace function public.donation_seen() returns void
+language sql security definer set search_path = public as $$
+  update profiles set donation_asked_at = now() where id = auth.uid()
+$$;
+
+create or replace function public.admin_fees() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform require_admin();
+  return jsonb_build_object(
+    'fee_eur', (select fee_eur from app_settings), 'bunq_me', (select bunq_me from app_settings),
+    'parents', coalesce((select jsonb_agg(x order by (x->>'open_amount')::numeric desc, x->>'first_name') from (
+      select jsonb_build_object('id', p.id, 'first_name', p.first_name, 'code', fee_code(p.id),
+        'open_count', (select count(*) from open_fees(p.id)),
+        'open_amount', coalesce((select sum(amount) from open_fees(p.id)), 0),
+        'paid_count', (select count(*) from booking_fees f join bookings b on b.id = f.booking_id
+                       where b.parent_id = p.id and f.status = 'betaald'),
+        'paid_amount', coalesce((select sum(f.amount) from booking_fees f join bookings b on b.id = f.booking_id
+                       where b.parent_id = p.id and f.status = 'betaald'), 0)) x
+      from profiles p where p.is_parent and not p.is_admin) q), '[]'));
+end $$;
+
+-- Alle openstaande bijdragen van een ouder afvinken (betaald of kwijtgescholden).
+create or replace function public.admin_mark_fees(p_parent uuid, p_status text) returns int
+language plpgsql security definer set search_path = public as $$
+declare v_n int;
+begin
+  perform require_admin();
+  if p_status not in ('betaald', 'kwijtgescholden') then raise exception 'Onbekende status.'; end if;
+  insert into booking_fees(booking_id, amount, status, marked_by)
+    select f.booking_id, f.amount, p_status, auth.uid() from open_fees(p_parent) f;
+  get diagnostics v_n = row_count;
+  return v_n;
+end $$;
+
+create or replace function public.admin_set_fee(p_fee numeric, p_bunq_me text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform require_admin();
+  update app_settings set fee_eur = coalesce(p_fee, 0),
+    bunq_me = regexp_replace(trim(coalesce(p_bunq_me, '')), '^(https?://)?(www\.)?bunq\.me/', '');
+end $$;
+
 create or replace function public.require_admin() returns void
 language plpgsql stable security definer set search_path = public as $$
 begin
@@ -1726,7 +1834,8 @@ grant execute on function
   public.admin_overview(), public.admin_create_invite(text), public.admin_revoke_invite(uuid),
   public.admin_save_street(text, boolean), public.admin_save_postcode(text, boolean), public.admin_set_status(uuid, text),
   public.admin_update_settings(text, boolean, numeric, numeric), public.admin_handle_report(uuid),
-  public.admin_sitter_stats(), public.admin_set_priority(int)
+  public.admin_sitter_stats(), public.admin_set_priority(int),
+  public.my_fees(), public.donation_seen(), public.admin_fees(), public.admin_mark_fees(uuid, text), public.admin_set_fee(numeric, text)
 to authenticated;
 
 -- De svc_-functies zijn alleen voor de server (service_role).

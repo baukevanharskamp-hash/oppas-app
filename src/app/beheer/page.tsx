@@ -5,7 +5,7 @@ import { Gate } from "@/components/Gate";
 import { Avatar, Empty, Modal, Page, Section, Spinner } from "@/components/ui";
 import { Clock3, Flag, ShieldCheck, ThumbsDown, ThumbsUp, X, Zap } from "lucide-react";
 import { showPostcode } from "@/lib/address";
-import { DEMO, FEATURE_BIJDRAGE } from "@/lib/config";
+import { DEMO } from "@/lib/config";
 
 interface Overview {
   settings: { wijk_name: string; sms_enabled: boolean; sms_monthly_limit_eur: number; sms_cost_eur: number; admin_priority_minutes: number };
@@ -19,7 +19,7 @@ interface Overview {
   sms: { spent_this_month: number; count_this_month: number };
 }
 
-const TABS = ["Oppassers", "Uitnodigen", "Leden", "Straten", "Meldingen", "Sms", "Feedback"] as const;
+const TABS = ["Oppassers", "Uitnodigen", "Leden", "Bijdragen", "Straten", "Meldingen", "Sms", "Feedback"] as const;
 
 export default function Beheer() {
   return <Gate><Admin /></Gate>;
@@ -46,6 +46,7 @@ function Admin() {
       {tab === "Oppassers" && <SitterStats d={data} />}
       {tab === "Uitnodigen" && <Invites d={data} />}
       {tab === "Leden" && <Members d={data} />}
+      {tab === "Bijdragen" && <Fees />}
       {tab === "Straten" && <><Postcodes d={data} /><Streets d={data} /></>}
       {tab === "Meldingen" && <Reports d={data} />}
       {tab === "Sms" && <Sms d={data} />}
@@ -195,7 +196,6 @@ function Sms({ d }: { d: Overview }) {
         <p className="text-xs text-ink-soft">Sms gaat alleen als dit aan staat én de sms-dienst op de server is ingesteld (zie README). Is de limiet bereikt, dan valt de app terug op het volgende kanaal.</p>
         <button className="btn-ink w-full" onClick={() => act(() => backend.call("admin_update_settings", { p_wijk: wijk, p_sms_enabled: on, p_limit: Number(limit.replace(",", ".")) || 0, p_cost: Number(cost.replace(",", ".")) || 0 }), "Opgeslagen.")}>Opslaan</button>
       </div>
-      <div className="card text-sm text-ink-soft">Verdienmodel (vrijwillige bijdrage na eerste oppas): <strong>{FEATURE_BIJDRAGE ? "aan" : "uit"}</strong>. Aanzetten gaat met een environment-variabele; zie README.</div>
     </Section>
   );
 }
@@ -302,5 +302,44 @@ function Kpi({ label, value, sub }: { label: string; value: string; sub: string 
       <p className="text-[11px] font-semibold text-ink-soft">{label}</p>
       <p className="text-[10px] text-ink-soft/70">{sub}</p>
     </div>
+  );
+}
+
+interface AdminFees {
+  fee_eur: number; bunq_me: string;
+  parents: { id: string; first_name: string; code: string; open_count: number; open_amount: number; paid_count: number; paid_amount: number }[];
+}
+
+function Fees() {
+  const { backend, act } = useApp();
+  const q = useRpc<AdminFees>("admin_fees");
+  const [fee, setFee] = useState<string | null>(null);
+  const [bunq, setBunq] = useState<string | null>(null);
+  if (!q.data) return <Spinner />;
+  const d = q.data;
+  const eur = (n: number) => `€${Number(n).toFixed(2).replace(".", ",")}`;
+  const open = d.parents.filter((p) => Number(p.open_count) > 0);
+  const totalPaid = d.parents.reduce((t, p) => t + Number(p.paid_amount), 0);
+  return (
+    <Section title="Bijdragen voor de app">
+      <div className="card space-y-3">
+        <p className="text-sm text-ink-soft">Ouders zien na elke geslaagde oppasbeurt een betaalknop met hun eigen code. bunq laat de app niet weten wat er binnenkomt: zie je een betaling met een code, vink die ouder dan hieronder af. Jijzelf als beheerder betaalt niets.</p>
+        <div className="grid grid-cols-2 gap-3">
+          <label><span className="label">Per geslaagde beurt (€, 0 = uit)</span><input className="input" inputMode="decimal" value={fee ?? String(d.fee_eur).replace(".", ",")} onChange={(e) => setFee(e.target.value)} /></label>
+          <label><span className="label">Jouw bunq.me-naam</span><input className="input" placeholder="bunq.me/…" value={bunq ?? d.bunq_me} onChange={(e) => setBunq(e.target.value)} /></label>
+        </div>
+        <button className="btn-ink w-full" onClick={() => act(() => backend.call("admin_set_fee", { p_fee: Number((fee ?? String(d.fee_eur)).replace(",", ".")) || 0, p_bunq_me: bunq ?? d.bunq_me }), "Opgeslagen.")}>Opslaan</button>
+        {!d.bunq_me && <p className="text-sm font-semibold text-coral">Zonder bunq.me-naam zien ouders geen betaalknop.</p>}
+      </div>
+      <p className="px-1 text-sm text-ink-soft">Totaal binnen: <strong className="text-ink">{eur(totalPaid)}</strong></p>
+      {open.length === 0 ? <Empty>Er staat niets open.</Empty> : open.map((p) => (
+        <div key={p.id} className="card flex flex-wrap items-center gap-3">
+          <span className="flex-1"><span className="block font-bold">{p.first_name} · {eur(p.open_amount)}</span>
+            <span className="text-sm text-ink-soft">{p.open_count} {Number(p.open_count) === 1 ? "beurt" : "beurten"} open · code <strong>{p.code}</strong></span></span>
+          <button className="btn-ink" onClick={() => act(() => backend.call("admin_mark_fees", { p_parent: p.id, p_status: "betaald" }), "Afgevinkt.")}>Betaald</button>
+          <button className="btn-ghost" onClick={() => act(() => backend.call("admin_mark_fees", { p_parent: p.id, p_status: "kwijtgescholden" }), "Kwijtgescholden.")}>Laat maar</button>
+        </div>
+      ))}
+    </Section>
   );
 }

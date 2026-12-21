@@ -1,4 +1,5 @@
 "use client";
+import { DonateSection } from "@/components/Fees";
 import { FacePicker } from "@/components/Face";
 import { AddressFields, emptyAddress, type AddressValue } from "@/components/AddressFields";
 import Link from "next/link";
@@ -37,6 +38,7 @@ function Content() {
       )}
       {me.age >= 18 && <Children me={me} />}
       <Privacy />
+      {me.age >= 18 && <Section title="Over deze app"><DonateSection /></Section>}
     </Page>
   );
 }

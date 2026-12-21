@@ -1,4 +1,5 @@
 "use client";
+import { FeeCards } from "@/components/Fees";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { HoursBlock } from "@/components/Hours";
@@ -7,8 +8,6 @@ import { Gate } from "@/components/Gate";
 import { Avatar, ContactButtons, Empty, Modal, Page, ReportButton, Spinner, StatusBadge } from "@/components/ui";
 import { formatDate, formatSlot, todayLocal } from "@/lib/domain/time";
 import type { Booking } from "@/lib/types";
-import { BIJDRAGE_TEKST, BIJDRAGE_URL, FEATURE_BIJDRAGE } from "@/lib/config";
-import { useEffect } from "react";
 
 export default function Afspraken() {
   return <Gate><List /></Gate>;
@@ -32,7 +31,7 @@ function List() {
           </button>
         ))}
       </div>
-      {FEATURE_BIJDRAGE && <Bijdrage bookings={data} />}
+      <FeeCards />
       {list.length === 0 ? <Empty>{tab === "komend" ? "Geen komende afspraken." : "Nog niets geweest."}</Empty> : <div className="grid gap-5 lg:grid-cols-2 lg:items-start">{list.map((b) => <BookingCard key={b.id} b={b} />)}</div>}
     </Page>
   );
@@ -115,20 +114,3 @@ function BookingCard({ b }: { b: Booking }) {
   );
 }
 
-/** Verdienmodel (standaard uit): na de eerste bevestigde oppas één keer een vrijwillige bijdrage vragen. */
-function Bijdrage({ bookings }: { bookings: Booking[] }) {
-  const [hidden, setHidden] = useState(true);
-  useEffect(() => { try { setHidden(localStorage.getItem("bijdrage-gezien") === "1"); } catch { setHidden(false); } }, []);
-  const first = bookings.some((b) => b.role === "ouder" && (b.status === "bevestigd" || b.status === "afgerond"));
-  if (hidden || !first || !BIJDRAGE_URL) return null;
-  const close = () => { try { localStorage.setItem("bijdrage-gezien", "1"); } catch { /* */ } setHidden(true); };
-  return (
-    <div className="card space-y-2 border-sun/40 bg-sun/12 text-sm">
-      <p>{BIJDRAGE_TEKST}</p>
-      <div className="flex gap-2">
-        <a className="btn-primary flex-1" href={BIJDRAGE_URL} target="_blank" rel="noopener noreferrer" onClick={close}>Bijdragen</a>
-        <button className="btn-ghost flex-1" onClick={close}>Nee, dank je</button>
-      </div>
-    </div>
-  );
-}

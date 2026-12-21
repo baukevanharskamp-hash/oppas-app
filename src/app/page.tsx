@@ -1,4 +1,5 @@
 "use client";
+import { FeeCards } from "@/components/Fees";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Eye, Bell, CalendarHeart, ChevronRight, Clock3, Inbox, Plus, Settings2, Smartphone, Sparkles, UserCheck, Users, Zap } from "lucide-react";
@@ -95,6 +96,8 @@ function Dashboard() {
           <span className="relative"><span className="block text-[22px] font-extrabold tracking-tight">Oppas vragen</span><span className="text-[15px] text-white/85">In drie tikken geregeld</span></span>
         </Link>
       )}
+
+      {isParent && <FeeCards />}
 
       {/* Snelle tegels */}
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">

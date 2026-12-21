@@ -5,7 +5,7 @@ export const metadata = { title: "Huisregels · Oppassen in de Bouvy Wijk" };
 const RULES = [
   ["Wees betrouwbaar", "Zeg je ja, dan kom je ook. Op tijd, en zoals afgesproken."],
   ["Meld afzeggingen op tijd", "Kun je toch niet? Annuleer zo snel mogelijk in de app én bel of app even. Dan kan de ander nog iemand anders vragen."],
-  ["Spreek vooraf af", "Tarief, bedtijden, eten, huisdieren en hoe laat je thuis bent. Betalen doe je onderling; de app rekent niets."],
+  ["Spreek vooraf af", "Tarief, bedtijden, eten, huisdieren en hoe laat je thuis bent. De oppas betaal je onderling. Voor de app zelf betaalt de ouder een kleine bijdrage per geslaagde oppasbeurt."],
   ["Tieners: ouders beslissen mee", "Een tiener past alleen op binnen de tijden die de eigen ouder heeft ingesteld. Breng of haal een tiener bij donker even thuis."],
   ["Respecteer privacy", "Gebruik andermans nummer en adres alleen voor de afspraak. Niet doorsturen, niet in groepsapps zetten."],
   ["Er klopt iets niet?", "Gebruik de meldknop. De beheerder kijkt ernaar en kan een account pauzeren. Bij gevaar: bel 112."],

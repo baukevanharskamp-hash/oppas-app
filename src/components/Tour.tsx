@@ -99,7 +99,7 @@ const ART = {
   privacy: (
     <div className="space-y-3 text-center text-white">
       <Big><ShieldCheck size={76} strokeWidth={1.6} /></Big>
-      <div className="flex justify-center gap-2 text-[11px] font-bold">{["Besloten", "Geen trackers", "Geen kosten"].map((t) => <span key={t} className="rounded-full bg-white/20 px-3 py-1 backdrop-blur">{t}</span>)}</div>
+      <div className="flex justify-center gap-2 text-[11px] font-bold">{["Besloten", "Geen trackers", "Geen reclame"].map((t) => <span key={t} className="rounded-full bg-white/20 px-3 py-1 backdrop-blur">{t}</span>)}</div>
     </div>
   ),
   rooster: (
@@ -190,7 +190,7 @@ export function tourSlides(me: Me): Slide[] {
   if (me.children.length) out.push({ key: "meekijken", title: "Jij houdt het overzicht", bg: "bg-violet", text: `Je krijgt een kopie van elk bericht aan ${me.children.map((c) => c.first_name).join(" en ")}, ziet elk verzoek en kunt afzeggen of annuleren.`, art: ART.meekijken });
   out.push(
     { key: "push", title: "Zet meldingen aan", bg: "grad", text: "Dan mis je niks. Op iPhone werkt dat als je de app eerst op je beginscherm zet. Na 22:30 sturen we alleen iets bij spoed.", art: ART.push },
-    { key: "privacy", title: "Van en voor de buurt", bg: "grad-night", text: "Besloten, zonder reclame of trackers, en de app rekent niets. Klopt er iets niet? Gebruik de meldknop.", art: ART.privacy },
+    { key: "privacy", title: "Van en voor de buurt", bg: "grad-night", text: "Besloten, zonder reclame of trackers. Voor elke geslaagde oppasbeurt vraagt de app één euro, zodat hij kan blijven draaien. Klopt er iets niet? Gebruik de meldknop.", art: ART.privacy },
   );
   return out;
 }

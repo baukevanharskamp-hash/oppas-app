@@ -82,7 +82,7 @@ function Welcome({ onDemo }: { onDemo?: () => void }) {
       <Hero>
         <LogoMark size={64} />
         <h1 className="mt-6 text-[40px] font-extrabold leading-[1.02] tracking-[-0.04em] lg:text-[64px]">Een oppas,<br />gewoon om<br />de hoek.</h1>
-        <p className="mt-4 text-[17px] text-white/80">{APP_NAME} · {APP_SUBTITLE}. Besloten, alleen op uitnodiging. Geen kosten, geen commissie.</p>
+        <p className="mt-4 text-[17px] text-white/80">{APP_NAME} · {APP_SUBTITLE}. Besloten, alleen op uitnodiging. Gemaakt door een buurtgenoot.</p>
       </Hero>
       <div className="rise relative mx-auto -mt-14 max-w-md space-y-3 px-5 pb-10 lg:my-auto lg:mt-0 lg:flex lg:min-h-dvh lg:w-full lg:flex-col lg:justify-center lg:py-16">
         <div className="card space-y-3 shadow-float">
