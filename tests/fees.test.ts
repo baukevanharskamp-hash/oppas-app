@@ -1,4 +1,4 @@
-// Wie kan oppassen zie je pas na een kleine betaling per oppasvraag; doneren kan altijd, de app vraagt het één keer.
+// Na een bevestigde afspraak: contact meteen zichtbaar, plus een betaalverzoek via bunq.me (op vertrouwen) met een code die de beheerder afvinkt.
 import { beforeEach, describe, expect, test } from "vitest";
 import { ID } from "./pg";
 import { setup } from "./helpers";
@@ -8,7 +8,7 @@ type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-exp
 let ctx: Awaited<ReturnType<typeof setup>>;
 beforeEach(async () => {
   ctx = await setup();
-  await ctx.db.query("update app_settings set unlock_price_eur = 1, unlock_bundle = 3, unlock_bundle_after = 3, demo = false");
+  await ctx.db.query("update app_settings set fee_eur = 1, bunq_me = 'BaukeTest'");
 });
 
 async function requestWithResponse() {
@@ -20,69 +20,59 @@ async function requestWithResponse() {
   return id;
 }
 
-describe("contact na bevestigen en betalen", () => {
+describe("bijdrage na bevestigde afspraak", () => {
   async function confirmed() {
     const id = await requestWithResponse();
-    await ctx.as(ID.joost, "choose_sitter", { p_request: id, p_sitter: ID.noor, p_occurrence_ids: null }); // kiezen is gratis
+    await ctx.as(ID.joost, "choose_sitter", { p_request: id, p_sitter: ID.noor, p_occurrence_ids: null });
     await ctx.as(ID.noor, "confirm_bookings", { p_request: id });
     await ctx.engine.processEvents(zonedToUtc(todayLocal(), "12:00"));
     return id;
   }
   const booking = async (uid: string, id: string) => (await ctx.as<Row[]>(uid, "my_bookings")).find((b) => b.request_id === id)!;
 
-  test("bevestigd maar niet betaald: geen contact; na betalen wel, ook voor de oppas", async () => {
-    const id = await confirmed();
-    let b = await booking(ID.joost, id);
-    expect(b.status).toBe("bevestigd");
-    expect(b.unlocked).toBe(false);
-    expect(b.sitter.phone ?? null).toBeNull();
-    expect((await booking(ID.noor, id)).parent.house_number ?? null).toBeNull();
+  test("contact meteen zichtbaar; melding noemt de bijdrage; verzoek met vaste code van 5 cijfers", async () => {
+    const id = await requestWithResponse();
+    expect(await ctx.as(ID.joost, "fee_request", { p_request: id })).toBeNull(); // nog geen afspraak: niets over betalen
+    await ctx.as(ID.joost, "choose_sitter", { p_request: id, p_sitter: ID.noor, p_occurrence_ids: null });
+    await ctx.as(ID.noor, "confirm_bookings", { p_request: id });
+    await ctx.engine.processEvents(zonedToUtc(todayLocal(), "12:00"));
+    expect((await booking(ID.joost, id)).sitter.phone).toBeTruthy();
+    expect((await booking(ID.noor, id)).parent.house_number).toBeTruthy();
     const n = await ctx.db.query<Row>("select body from notification_log where user_id = $1 and kind = 'bevestigd'", [ID.joost]);
     expect(n.rows[0].body).toMatch(/winstoogmerk/);
 
-    const offer = await ctx.as<Row>(ID.joost, "my_unlock_offer");
-    expect([Number(offer.amount), offer.credits]).toEqual([1, 1]);
-    expect(await ctx.as(ID.joost, "unlock_request", { p_request: id })).toBe(false); // geen tegoed
-    await ctx.rpc.asService("svc_create_payment", { p_id: "tr_1", p_user: ID.joost, p_request: id, p_amount: 1, p_credits: 1 });
-    expect(await ctx.rpc.asService("svc_payment_status", { p_id: "tr_1", p_status: "paid" })).toBe(true);
-    expect(await ctx.rpc.asService("svc_payment_status", { p_id: "tr_1", p_status: "paid" })).toBe(true); // dubbel melden
-    b = await booking(ID.joost, id);
-    expect(b.unlocked).toBe(true);
-    expect(b.sitter.phone).toBeTruthy();
-    expect((await booking(ID.noor, id)).parent.house_number).toBeTruthy();
-    expect((await ctx.as<Row>(ID.joost, "my_unlock_offer")).balance).toBe(0);
-    await ctx.engine.processEvents(zonedToUtc(todayLocal(), "12:00"));
-    const s = await ctx.db.query<Row>("select 1 from notification_log where user_id = $1 and kind = 'contact_open'", [ID.noor]);
-    expect(s.rows.length).toBe(1);
+    const f = await ctx.as<Row>(ID.joost, "fee_request", { p_request: id });
+    expect(f.code).toMatch(/^[0-9]{5}$/);
+    expect([Number(f.amount), f.bunq_me, f.first_name, f.opened, f.paid]).toEqual([1, "BaukeTest", "Joost", false, false]);
+    expect((await ctx.as<Row>(ID.joost, "fee_request", { p_request: id })).code).toBe(f.code); // zelfde code bij opnieuw openen
+    expect(await ctx.as(ID.noor, "fee_request", { p_request: id })).toBeNull(); // oppas krijgt geen verzoek
+    await ctx.as(ID.joost, "fee_opened", { p_request: id });
+    expect((await ctx.as<Row>(ID.joost, "fee_request", { p_request: id })).opened).toBe(true);
   });
 
-  test("eerste 3 keer per stuk, daarna een bundel van 3; tegoed gebruiken kan pas na bevestiging", async () => {
-    for (let i = 1; i <= 3; i++) {
-      const o = await ctx.as<Row>(ID.joost, "my_unlock_offer");
-      expect(o.credits).toBe(1);
-      await ctx.rpc.asService("svc_create_payment", { p_id: `tr_${i}`, p_user: ID.joost, p_request: null, p_amount: 1, p_credits: 1 });
-      await ctx.rpc.asService("svc_payment_status", { p_id: `tr_${i}`, p_status: "paid" });
-    }
-    const o = await ctx.as<Row>(ID.joost, "my_unlock_offer");
-    expect([o.credits, Number(o.amount), o.balance]).toEqual([3, 3, 3]);
-    const id = await requestWithResponse();
-    await expect(ctx.as(ID.joost, "unlock_request", { p_request: id })).rejects.toThrow(/bevestigde/);
-    await ctx.as(ID.joost, "choose_sitter", { p_request: id, p_sitter: ID.noor, p_occurrence_ids: null });
-    await ctx.as(ID.noor, "confirm_bookings", { p_request: id });
-    expect(await ctx.as(ID.joost, "unlock_request", { p_request: id })).toBe(true);
-    expect((await ctx.as<Row>(ID.joost, "my_unlock_offer")).balance).toBe(2);
-  });
-
-  test("mislukte betaling geeft niets; alleen de server kan status zetten; demo-betalen alleen in de demo", async () => {
+  test("beheerder zoekt de code op en vinkt af; anderen kunnen dat niet; eigen afspraken van de beheerder gratis", async () => {
     const id = await confirmed();
-    await ctx.rpc.asService("svc_create_payment", { p_id: "tr_x", p_user: ID.joost, p_request: id, p_amount: 1, p_credits: 1 });
-    expect(await ctx.rpc.asService("svc_payment_status", { p_id: "tr_x", p_status: "failed" })).toBe(false);
-    expect((await booking(ID.joost, id)).unlocked).toBe(false);
-    await expect(ctx.as(ID.joost, "svc_payment_status", { p_id: "tr_x", p_status: "paid" })).rejects.toThrow();
-    await expect(ctx.as(ID.joost, "demo_pay", { p_request: id })).rejects.toThrow(/demo/);
-    await ctx.db.query("update app_settings set demo = true");
-    expect(await ctx.as(ID.joost, "demo_pay", { p_request: id })).toBe(true);
-    expect((await booking(ID.joost, id)).unlocked).toBe(true);
+    const f = await ctx.as<Row>(ID.joost, "fee_request", { p_request: id });
+    await expect(ctx.as(ID.joost, "admin_mark_fee", { p_request: id, p_paid: true })).rejects.toThrow();
+    let a = await ctx.as<Row>(ID.marieke, "admin_fees");
+    expect([a.sent, a.paid]).toEqual([1, 0]);
+    expect(a.recent[0]).toMatchObject({ code: f.code, first_name: "Joost" });
+    await ctx.as(ID.marieke, "admin_mark_fee", { p_request: id, p_paid: true });
+    a = await ctx.as<Row>(ID.marieke, "admin_fees");
+    expect([a.paid, Number(a.amount)]).toEqual([1, 1]);
+    expect((await ctx.as<Row>(ID.joost, "fee_request", { p_request: id })).paid).toBe(true);
+    await ctx.db.query("update profiles set is_admin = true where id = $1", [ID.joost]);
+    await ctx.db.query("delete from fee_requests");
+    expect(await ctx.as(ID.joost, "fee_request", { p_request: id })).toBeNull();
+  });
+
+  test("prijs 0 of geen bunq.me-naam: geen verzoek en geen bijdrage in de melding", async () => {
+    await ctx.as(ID.marieke, "admin_set_fee", { p_price: 0, p_bunq_me: "https://bunq.me/BaukeTest" });
+    expect((await ctx.as<Row>(ID.marieke, "admin_fees")).settings.bunq_me).toBe("BaukeTest");
+    const id = await confirmed();
+    expect(await ctx.as(ID.joost, "fee_request", { p_request: id })).toBeNull();
+    const n = await ctx.db.query<Row>("select body from notification_log where user_id = $1 and kind = 'bevestigd'", [ID.joost]);
+    expect(n.rows[0].body).not.toMatch(/bijdrage/);
   });
 });
 

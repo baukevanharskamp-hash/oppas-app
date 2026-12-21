@@ -34,7 +34,7 @@ export interface Person { id: string; first_name: string; photo_url?: string | n
 export interface Booking {
   id: string; status: "voorgesteld" | "bevestigd" | "geannuleerd" | "afgerond"; request_id: string; occurrence_id: string;
   date: string; start_time: string; end_time: string; children_count: number; children_ages: number[]; note: string;
-  role: "ouder" | "oppas" | "meekijker"; has_feedback: boolean; unlocked?: boolean; parent: Person; sitter: Person;
+  role: "ouder" | "oppas" | "meekijker"; has_feedback: boolean; parent: Person; sitter: Person;
   sitter_guardians: { first_name: string; last_name: string | null; phone: string | null; email: string | null }[];
   cancel_reason: string | null;
   hours: HoursClaim | null;

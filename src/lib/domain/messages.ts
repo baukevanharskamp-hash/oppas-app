@@ -6,7 +6,7 @@ export const euro = (n: number, cents = true) =>
 
 export interface Message { kind: string; title: string; body: string; url: string }
 
-interface Req { id: string; start_date: string; start_time: string; end_time: string; kind: string; parent_first_name?: string; children_count?: number }
+interface Req { id: string; start_date: string; start_time: string; end_time: string; kind: string; parent_first_name?: string; children_count?: number; fee_eur?: number | string }
 
 const when = (r: Req, date?: string) =>
   `${formatDate(date ?? r.start_date)} ${formatSlot(r.start_time, r.end_time)}${r.kind === "wekelijks" && !date ? " (elke week)" : ""}`;
@@ -33,20 +33,16 @@ export const msg = {
   }),
   bevestigd: (r: Req, sitter: string): Message => ({
     kind: "bevestigd",
-    title: "Oppas bevestigd",
-    body: `${sitter} past op ${when(r)}. Rond de afspraak af in de app (kleine bijdrage voor de onkosten, zonder winstoogmerk), dan zien jullie elkaars nummer.`,
-    url: `/afspraken`,
-  }),
-  contactOpen: (r: Req): Message => ({
-    kind: "contact_open",
-    title: "Afspraak helemaal rond",
-    body: `${r.parent_first_name ?? "De ouder"} heeft de afspraak van ${when(r)} afgerond. Je ziet nu telefoon en adres bij Afspraken.`,
+    title: "Oppas gevonden",
+    body: `${sitter} past op ${when(r)}. Jullie kunnen nu elkaars nummer zien.` + (Number(r.fee_eur) > 0
+      ? ` Voor de app vragen we een bijdrage van €${euro(Number(r.fee_eur))}, zonder winstoogmerk, alleen voor de onkosten. Dat kan bij Afspraken.`
+      : ""),
     url: `/afspraken`,
   }),
   bevestigdKopie: (r: Req, child: string): Message => ({
     kind: "kopie_bevestigd",
     title: `${child} heeft een oppasafspraak`,
-    body: `${child} past op bij ${r.parent_first_name ?? "een buur"} op ${when(r)}. Contactgegevens komen bij Afspraken zodra de afspraak helemaal rond is.`,
+    body: `${child} past op bij ${r.parent_first_name ?? "een buur"} op ${when(r)}. Contactgegevens staan bij Afspraken.`,
     url: `/afspraken`,
   }),
   /** Algemene kopie aan de gekoppelde ouder van een tiener. */

@@ -1,6 +1,6 @@
 "use client";
-import { FeeCards, UnlockCard } from "@/components/Fees";
-import { useEffect, useState } from "react";
+import { FeeCards, FeeRequestCard } from "@/components/Fees";
+import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { HoursBlock } from "@/components/Hours";
 import { useApp, useRpc } from "@/components/AppProvider";
@@ -16,22 +16,6 @@ export default function Afspraken() {
 function List() {
   const { data } = useRpc<Booking[]>("my_bookings");
   const params = useSearchParams();
-  const { backend, refresh, toast } = useApp();
-  const paid = params.get("betaald") === "1";
-  useEffect(() => {
-    // Terug van iDEAL: de webhook is meestal al binnen, maar vraag de status voor de zekerheid zelf na.
-    if (!paid || !backend.checkPayments) return;
-    let stop = false;
-    (async () => {
-      for (let i = 0; i < 5 && !stop; i++) {
-        const ok = await backend.checkPayments!().catch(() => false);
-        if (ok) { await refresh(); toast("Betaald, dank je wel! Jullie zien nu elkaars gegevens."); break; }
-        await new Promise((r) => setTimeout(r, 2000));
-      }
-      window.history.replaceState(null, "", "/afspraken");
-    })();
-    return () => { stop = true; };
-  }, [paid, backend, refresh, toast]);
   const [tab, setTab] = useState<"komend" | "geweest">(params.get("tab") === "geweest" ? "geweest" : "komend");
   const today = todayLocal();
   if (!data) return <Spinner />;
@@ -62,7 +46,7 @@ function BookingCard({ b }: { b: Booking }) {
   const other = b.role === "ouder" ? b.sitter : b.parent;
   const live = b.status === "bevestigd" || b.status === "voorgesteld";
   const confirmed = b.status === "bevestigd" || b.status === "afgerond";
-  const showContact = confirmed && b.unlocked !== false;
+  const showContact = confirmed;
 
   return (
     <article className="card space-y-3">
@@ -88,15 +72,13 @@ function BookingCard({ b }: { b: Booking }) {
 
       {showContact ? (
         <>
+          {b.role === "ouder" && <FeeRequestCard requestId={b.request_id} sitter={b.sitter.first_name} />}
           <ContactButtons phone={other.phone} email={other.email} />
           {b.role === "meekijker" && <div className="border-t border-line pt-3"><p className="mb-2 text-sm font-medium">{b.sitter.first_name}</p><ContactButtons phone={b.sitter.phone} email={b.sitter.email} /></div>}
           {b.role === "ouder" && b.sitter_guardians.length > 0 && b.sitter_guardians.map((g, i) => (
             <div key={i} className="border-t border-line pt-3"><p className="mb-2 text-sm font-medium">Ouder van {b.sitter.first_name}: {g.first_name} {g.last_name ?? ""}</p><ContactButtons phone={g.phone} email={g.email} /></div>
           ))}
         </>
-      ) : confirmed ? (
-        b.role === "ouder" ? <UnlockCard requestId={b.request_id} sitter={b.sitter.first_name} />
-          : <p className="rounded-[14px] border-2 border-dashed border-ink/40 p-3 text-sm text-ink-soft">De afspraak staat. Telefoon en adres zie je zodra {b.parent.first_name} de afspraak in de app heeft afgerond. Je krijgt dan bericht.</p>
       ) : b.status === "voorgesteld" ? (
         <p className="text-sm text-ink-soft">Wacht op bevestiging. Daarna zien jullie elkaars nummer.</p>
       ) : b.cancel_reason ? <p className="text-sm text-ink-soft">Reden: {b.cancel_reason}</p> : null}

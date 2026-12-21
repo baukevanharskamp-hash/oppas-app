@@ -169,4 +169,4 @@ update public.user_private set iban = 'NL91ABNA0417164300', pay_link = 'https://
   where user_id = '00000000-0000-4000-8000-000000000d03';
 
 -- Demo: betalen wordt nagespeeld; voorbeeld-bunq.me voor donaties.
-update public.app_settings set bunq_me = 'voorbeeld', demo = true;
+update public.app_settings set bunq_me = 'voorbeeld';

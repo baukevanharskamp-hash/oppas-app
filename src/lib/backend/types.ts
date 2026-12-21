@@ -18,10 +18,6 @@ export interface Backend {
   verifyCode?(email: string, code: string): Promise<void>;
   userEmail?(): string | null;
   signInWithGoogle?(next: string): Promise<void>;
-  /** Start een betaling (Mollie) en geeft de betaalpagina terug. */
-  startPayment?(requestId: string): Promise<string>;
-  /** Na terugkomst: eigen openstaande betalingen nakijken. */
-  checkPayments?(): Promise<boolean>;
 
   // Demo-modus
   personas?(): Promise<Persona[]>;

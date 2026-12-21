@@ -23,15 +23,10 @@ create table public.app_settings (
   -- Verzoeken van de beheerder gaan voor: een gelijktijdig verzoek van een ander gaat
   -- zoveel minuten later naar oppassers die het verzoek van de beheerder nog open hebben (0 = uit).
   admin_priority_minutes int not null default 30 check (admin_priority_minutes between 0 and 240),
-  -- Wie kan oppassen zie je pas na een kleine betaling per oppasvraag (0 = gratis).
-  -- De eerste `unlock_bundle_after` keer per stuk, daarna per bundel van `unlock_bundle`.
-  unlock_price_eur numeric(5,2) not null default 1 check (unlock_price_eur between 0 and 20),
-  unlock_bundle int not null default 3 check (unlock_bundle between 1 and 20),
-  unlock_bundle_after int not null default 3 check (unlock_bundle_after between 0 and 50),
-  -- bunq.me-naam van de beheerder voor vrijwillige donaties, bv. 'JanJansen'. Leeg = geen doneerknop.
-  bunq_me text not null default '' check (bunq_me ~ '^[A-Za-z0-9._-]{0,40}$'),
-  -- Alleen in de demo: betalen wordt nagespeeld.
-  demo boolean not null default false
+  -- Na een bevestigde afspraak vraagt de app de ouder om een kleine bijdrage via bunq.me (op vertrouwen; 0 = uit).
+  fee_eur numeric(5,2) not null default 1 check (fee_eur between 0 and 20),
+  -- bunq.me-naam van de beheerder, bv. 'JanJansen'. Leeg = geen betaalverzoek en geen doneerknop.
+  bunq_me text not null default '' check (bunq_me ~ '^[A-Za-z0-9._-]{0,40}$')
 );
 insert into public.app_settings default values;
 
@@ -235,31 +230,16 @@ create table public.hours_claims (
   created_at timestamptz not null default now()
 );
 
--- Tegoed om reacties te ontgrendelen. Alleen de server (na een betaling) schrijft hier.
-create table public.unlock_credits (
-  user_id uuid primary key references public.profiles(id) on delete cascade,
-  balance int not null default 0 check (balance >= 0),
-  purchased int not null default 0
-);
-
--- Betalingen via Mollie. Geen bank- of kaartgegevens: alleen id, bedrag en status.
-create table public.payments (
-  id text primary key,
-  user_id uuid references public.profiles(id) on delete set null,
-  request_id uuid references public.requests(id) on delete set null,
-  amount numeric(6,2) not null,
-  credits int not null,
-  status text not null default 'open',
-  created_at timestamptz not null default now(),
-  paid_at timestamptz
-);
-
--- Oppasvragen waarvan de ouder kan zien wie er gereageerd heeft.
-create table public.request_unlocks (
+-- Betaalverzoeken voor de app (bunq.me, op vertrouwen). De code staat in de omschrijving van de betaling,
+-- zodat de beheerder hem in bunq terugziet en hier kan afvinken.
+create table public.fee_requests (
   request_id uuid primary key references public.requests(id) on delete cascade,
   user_id uuid references public.profiles(id) on delete set null,
-  via text not null default 'tegoed',
-  unlocked_at timestamptz not null default now()
+  code text not null unique check (code ~ '^[0-9]{5}$'),
+  amount numeric(5,2) not null,
+  created_at timestamptz not null default now(),
+  opened_at timestamptz,
+  paid_at timestamptz
 );
 
 create table public.private_feedback (
@@ -340,15 +320,6 @@ language sql stable security definer set search_path = public as $$
   select exists (select 1 from guardian_links where minor_id = p_minor and guardian_id = auth.uid())
 $$;
 
--- Contactgegevens van een bevestigde afspraak gaan open zodra de ouder de kleine bijdrage voor de app heeft betaald
--- (of de beheerder de prijs op 0 heeft gezet). Afspraken van de beheerder zelf zijn altijd open.
-create or replace function public.is_unlocked(p_request uuid) returns boolean
-language sql stable security definer set search_path = public as $$
-  select (select unlock_price_eur = 0 from app_settings)
-      or exists (select 1 from request_unlocks where request_id = p_request)
-      or exists (select 1 from requests r join profiles p on p.id = r.parent_id where r.id = p_request and p.is_admin)
-$$;
-
 -- De kern van de privacy: contactgegevens van p_target zijn alleen zichtbaar
 -- voor jezelf, je gekoppelde ouder/kind, of als er een bevestigde (of afgeronde)
 -- boeking is tussen jullie. De gekoppelde ouder van een tiener-oppas telt mee.
@@ -361,7 +332,7 @@ language sql stable security definer set search_path = public as $$
                   or (g.minor_id = auth.uid() and g.guardian_id = p_target))
     or exists (
       select 1 from bookings b
-      where b.status in ('bevestigd', 'afgerond') and is_unlocked(b.request_id)
+      where b.status in ('bevestigd', 'afgerond')
         and (
           (b.parent_id = auth.uid() and b.sitter_id = p_target)
           or (b.sitter_id = auth.uid() and b.parent_id = p_target)
@@ -386,7 +357,7 @@ language sql stable security definer set search_path = public as $$
                where a.id = auth.uid() and b.id = p_target and a.household_id = b.household_id)
     or exists (
       select 1 from bookings b
-      where b.status in ('bevestigd', 'afgerond') and b.parent_id = p_target and is_unlocked(b.request_id)
+      where b.status in ('bevestigd', 'afgerond') and b.parent_id = p_target
         and (b.sitter_id = auth.uid() or exists (
               select 1 from guardian_links g
               where g.minor_id = b.sitter_id and g.guardian_id = auth.uid() and g.approved_at is not null))
@@ -429,9 +400,7 @@ alter table public.request_matches enable row level security;
 alter table public.responses enable row level security;
 alter table public.bookings enable row level security;
 alter table public.private_feedback enable row level security;
-alter table public.unlock_credits enable row level security;
-alter table public.payments enable row level security;
-alter table public.request_unlocks enable row level security;
+alter table public.fee_requests enable row level security;
 alter table public.hours_claims enable row level security;
 alter table public.reports enable row level security;
 alter table public.notification_log enable row level security;
@@ -1154,7 +1123,6 @@ language sql stable security invoker set search_path = public as $$
       'children_count', r.children_count, 'children_ages', to_jsonb(r.children_ages), 'note', r.note,
       'role', case when b.parent_id = auth.uid() then 'ouder' when b.sitter_id = auth.uid() then 'oppas' else 'meekijker' end,
       'has_feedback', feedback_given(b.id),
-      'unlocked', is_unlocked(b.request_id),
       'parent', jsonb_build_object('id', pp.id, 'first_name', pp.first_name, 'photo_url', face(pp.id), 'street', ps.name,
                   'last_name', ppr.last_name, 'phone', ppr.phone, 'email', ppr.email,
                   'house_number', ppa.house_number),
@@ -1401,92 +1369,44 @@ end $$;
 
 -- ---------------------------------------------------------------- beheer
 
--- ---------------------------------------------------------------- ontgrendelen en doneren
+-- ---------------------------------------------------------------- bijdrage en doneren
 
--- Vaste code per lid, zodat de beheerder een donatie in bunq kan herkennen.
+-- Vaste code per lid, zodat de beheerder een betaling in bunq kan herkennen.
 create or replace function public.fee_code(p_user uuid) returns text
 language sql immutable as $$
   select 'OPPAS-' || upper(substr(md5(p_user::text), 1, 5))
 $$;
 
--- Wat de volgende aankoop is: eerst per stuk, daarna per bundel.
-create or replace function public.unlock_offer(p_user uuid) returns jsonb
-language sql stable security definer set search_path = public as $$
-  select jsonb_build_object(
-    'balance', coalesce((select balance from unlock_credits where user_id = p_user), 0),
-    'credits', case when coalesce((select purchased from unlock_credits where user_id = p_user), 0) < s.unlock_bundle_after
-                    then 1 else s.unlock_bundle end,
-    'amount', s.unlock_price_eur * case when coalesce((select purchased from unlock_credits where user_id = p_user), 0) < s.unlock_bundle_after
-                    then 1 else s.unlock_bundle end,
-    'price', s.unlock_price_eur, 'demo', s.demo)
-  from app_settings s
-$$;
-
-create or replace function public.my_unlock_offer() returns jsonb
-language sql stable security definer set search_path = public as $$
-  select unlock_offer(auth.uid())
-$$;
-
--- Eén tegoed gebruiken om een verzoek te ontgrendelen.
-create or replace function public.unlock_request(p_request uuid) returns boolean
+-- Afspraak staat: het betaalverzoek voor de app (bunq.me). Null als het uit staat of niet van toepassing is.
+-- Contactgegevens zijn hier niet van afhankelijk: betalen is op vertrouwen.
+create or replace function public.fee_request(p_request uuid) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare v_uid uuid := require_member();
+declare v_uid uuid := require_member(); v_set app_settings; v fee_requests;
 begin
-  if (select parent_id from requests where id = p_request) is distinct from v_uid then raise exception 'Niet jouw verzoek.'; end if;
-  if is_unlocked(p_request) then return true; end if;
-  if not exists (select 1 from bookings where request_id = p_request and status in ('bevestigd', 'afgerond')) then
-    raise exception 'Er is nog geen bevestigde afspraak.';
-  end if;
-  update unlock_credits set balance = balance - 1 where user_id = v_uid and balance > 0;
-  if not found then return false; end if;
-  insert into request_unlocks(request_id, user_id) values (p_request, v_uid) on conflict do nothing;
-  perform emit('contact_unlocked', jsonb_build_object('request_id', p_request));
-  return true;
+  select * into v_set from app_settings;
+  if v_set.fee_eur = 0 or v_set.bunq_me = '' or (select is_admin from profiles where id = v_uid) then return null; end if;
+  if (select parent_id from requests where id = p_request) is distinct from v_uid then return null; end if;
+  if not exists (select 1 from bookings where request_id = p_request and status in ('bevestigd', 'afgerond')) then return null; end if;
+  select * into v from fee_requests where request_id = p_request;
+  while v.request_id is null loop
+    -- Korte code van 5 cijfers, uniek; staat in de omschrijving van de betaling.
+    begin
+      insert into fee_requests(request_id, user_id, code, amount)
+        values (p_request, v_uid, (10000 + floor(random() * 90000))::int::text, v_set.fee_eur);
+    exception when unique_violation then null;
+    end;
+    select * into v from fee_requests where request_id = p_request;
+  end loop;
+  return jsonb_build_object('amount', v.amount, 'bunq_me', v_set.bunq_me, 'code', v.code,
+    'first_name', (select first_name from profiles where id = v_uid),
+    'opened', v.opened_at is not null, 'paid', v.paid_at is not null);
 end $$;
 
--- Server: een betaling is aangemaakt bij Mollie.
-create or replace function public.svc_create_payment(p_id text, p_user uuid, p_request uuid, p_amount numeric, p_credits int) returns void
+-- De ouder heeft op de bunq.me-knop getikt.
+create or replace function public.fee_opened(p_request uuid) returns void
 language sql security definer set search_path = public as $$
-  insert into payments(id, user_id, request_id, amount, credits) values (p_id, p_user, p_request, p_amount, p_credits)
-  on conflict (id) do nothing
+  update fee_requests set opened_at = coalesce(opened_at, now()) where request_id = p_request and user_id = auth.uid()
 $$;
-
--- Server: Mollie meldt een status. Bij 'paid' komt er tegoed bij en gaat het verzoek open. Twee keer melden kan geen kwaad.
-create or replace function public.svc_payment_status(p_id text, p_status text) returns boolean
-language plpgsql security definer set search_path = public as $$
-declare v payments;
-begin
-  select * into v from payments where id = p_id for update;
-  if v.id is null then return false; end if;
-  if v.status = 'paid' then return true; end if;
-  update payments set status = p_status, paid_at = case when p_status = 'paid' then now() end where id = p_id;
-  if p_status <> 'paid' then return false; end if;
-  insert into unlock_credits(user_id, balance, purchased) values (v.user_id, v.credits, v.credits)
-    on conflict (user_id) do update set balance = unlock_credits.balance + excluded.balance,
-                                        purchased = unlock_credits.purchased + excluded.purchased;
-  if v.request_id is not null and not is_unlocked(v.request_id) then
-    update unlock_credits set balance = balance - 1 where user_id = v.user_id and balance > 0;
-    insert into request_unlocks(request_id, user_id, via) values (v.request_id, v.user_id, 'betaling') on conflict do nothing;
-    perform emit('contact_unlocked', jsonb_build_object('request_id', v.request_id));
-  end if;
-  return true;
-end $$;
-
--- Server: openstaande betalingen van een lid (om na terugkomst bij Mollie te controleren).
-create or replace function public.svc_open_payments(p_user uuid) returns setof text
-language sql stable security definer set search_path = public as $$
-  select id from payments where user_id = p_user and status = 'open' and created_at > now() - interval '1 day'
-$$;
-
--- Alleen in de demo: betaling naspelen.
-create or replace function public.demo_pay(p_request uuid) returns boolean
-language plpgsql security definer set search_path = public as $$
-declare v_uid uuid := require_member(); v_offer jsonb := unlock_offer(auth.uid()); v_id text := 'demo_' || gen_random_uuid();
-begin
-  if not (select demo from app_settings) then raise exception 'Alleen in de demo.'; end if;
-  perform svc_create_payment(v_id, v_uid, p_request, (v_offer->>'amount')::numeric, (v_offer->>'credits')::int);
-  return svc_payment_status(v_id, 'paid');
-end $$;
 
 create or replace function public.successful_bookings(p_parent uuid) returns int
 language sql stable security definer set search_path = public as $$
@@ -1518,23 +1438,30 @@ language plpgsql stable security definer set search_path = public as $$
 begin
   perform require_admin();
   return jsonb_build_object(
-    'settings', (select jsonb_build_object('price', unlock_price_eur, 'bundle', unlock_bundle,
-                   'bundle_after', unlock_bundle_after, 'bunq_me', bunq_me) from app_settings),
-    'total_paid', coalesce((select sum(amount) from payments where status = 'paid'), 0),
-    'paid_count', (select count(*) from payments where status = 'paid'),
-    'unlocks', (select count(*) from request_unlocks),
-    'recent', coalesce((select jsonb_agg(x) from (
-        select jsonb_build_object('created_at', p.created_at, 'amount', p.amount, 'credits', p.credits, 'status', p.status,
-          'first_name', (select first_name from profiles where id = p.user_id)) x
-        from payments p order by p.created_at desc limit 30) q), '[]'));
+    'settings', (select jsonb_build_object('price', fee_eur, 'bunq_me', bunq_me) from app_settings),
+    'sent', (select count(*) from fee_requests),
+    'opened', (select count(*) from fee_requests where opened_at is not null),
+    'paid', (select count(*) from fee_requests where paid_at is not null),
+    'amount', coalesce((select sum(amount) from fee_requests where paid_at is not null), 0),
+    'recent', coalesce((select jsonb_agg(x order by (x->>'created_at') desc) from (
+        select jsonb_build_object('request_id', f.request_id, 'created_at', f.created_at, 'amount', f.amount,
+          'opened_at', f.opened_at, 'paid_at', f.paid_at, 'first_name', p.first_name, 'code', f.code) x
+        from fee_requests f left join profiles p on p.id = f.user_id order by f.created_at desc limit 300) q), '[]'));
 end $$;
 
-create or replace function public.admin_set_fee(p_price numeric, p_bundle int, p_bundle_after int, p_bunq_me text) returns void
+-- Beheerder vinkt een betaling af (of weer aan) na controle in bunq.
+create or replace function public.admin_mark_fee(p_request uuid, p_paid boolean) returns void
 language plpgsql security definer set search_path = public as $$
 begin
   perform require_admin();
-  update app_settings set unlock_price_eur = coalesce(p_price, 0), unlock_bundle = coalesce(p_bundle, 3),
-    unlock_bundle_after = coalesce(p_bundle_after, 3),
+  update fee_requests set paid_at = case when p_paid then coalesce(paid_at, now()) end where request_id = p_request;
+end $$;
+
+create or replace function public.admin_set_fee(p_price numeric, p_bunq_me text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform require_admin();
+  update app_settings set fee_eur = coalesce(p_price, 0),
     bunq_me = regexp_replace(trim(coalesce(p_bunq_me, '')), '^(https?://)?(www\.)?bunq\.me/', '');
 end $$;
 
@@ -1793,7 +1720,8 @@ $$;
 create or replace function public.svc_booking_context(p_request uuid, p_booking uuid) returns jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
-    'request', (select to_jsonb(r) || jsonb_build_object('parent_first_name', p.first_name)
+    'request', (select to_jsonb(r) || jsonb_build_object('parent_first_name', p.first_name,
+                  'fee_eur', (select case when bunq_me = '' or p.is_admin then 0 else fee_eur end from app_settings))
                 from requests r join profiles p on p.id = r.parent_id
                 where r.id = coalesce(p_request, (select request_id from bookings where id = p_booking))),
     'booking', (select to_jsonb(b) || jsonb_build_object('date', o.date) from bookings b
@@ -1889,7 +1817,7 @@ revoke execute on all functions in schema public from public, anon, authenticate
 -- Hulpfuncties die in policies gebruikt worden.
 grant execute on function public.is_admin(), public.is_active_member(), public.is_guardian_of(uuid),
   public.can_see_contact(uuid), public.can_see_address(uuid), public.can_see_request(uuid),
-  public.member_age(uuid, date), public.slot_range(date, time, time), public.feedback_given(uuid), public.face(uuid), public.is_unlocked(uuid) to authenticated;
+  public.member_age(uuid, date), public.slot_range(date, time, time), public.feedback_given(uuid), public.face(uuid) to authenticated;
 
 grant execute on function public.check_invite(text) to anon, authenticated;
 
@@ -1914,8 +1842,8 @@ grant execute on function
   public.admin_save_street(text, boolean), public.admin_save_postcode(text, boolean), public.admin_set_status(uuid, text),
   public.admin_update_settings(text, boolean, numeric, numeric), public.admin_handle_report(uuid),
   public.admin_sitter_stats(), public.admin_set_priority(int),
-  public.my_fees(), public.donation_seen(), public.admin_fees(), public.admin_set_fee(numeric, int, int, text),
-  public.my_unlock_offer(), public.unlock_request(uuid), public.demo_pay(uuid)
+  public.my_fees(), public.donation_seen(), public.admin_fees(), public.admin_set_fee(numeric, text), public.admin_mark_fee(uuid, boolean),
+  public.fee_request(uuid), public.fee_opened(uuid)
 to authenticated;
 
 -- De svc_-functies zijn alleen voor de server (service_role).
