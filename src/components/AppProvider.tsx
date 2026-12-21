@@ -56,6 +56,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     (async () => {
       try {
+        if (DEMO && typeof WebAssembly === "undefined") {
+          setBootError("NO_WASM");
+          return;
+        }
         const b: Backend = DEMO
           ? new (await import("@/lib/backend/demo")).DemoBackend()
           : new (await import("@/lib/backend/supabase")).SupabaseBackend();

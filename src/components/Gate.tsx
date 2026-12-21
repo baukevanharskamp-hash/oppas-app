@@ -10,6 +10,9 @@ import { Avatar, Spinner } from "./ui";
 /** Toont de pagina alleen aan een actief lid; anders het juiste tussenscherm. */
 export function Gate({ children, allowPending = false }: { children: React.ReactNode; allowPending?: boolean }) {
   const { ready, bootError, me, uid } = useApp();
+  if (bootError === "NO_WASM") return <Centered><Logo />
+    <p className="font-semibold">De demo kan in deze browser niet starten.</p>
+    <p className="text-sm text-ink-soft">De demo draait een kleine database in je browser en heeft daarvoor WebAssembly nodig. Die staat hier uit, bijvoorbeeld door de Vergrendelingsmodus op iPhone of een strenge beveiligingsinstelling. Probeer een andere browser, of zet de Vergrendelingsmodus voor deze site uit. De echte app (met Supabase) heeft dit niet nodig.</p></Centered>;
   if (bootError) return <Centered><p className="font-semibold">De app kon niet starten.</p><p className="text-sm text-ink-soft">{bootError}</p></Centered>;
   if (!ready) return <Spinner label={DEMO ? "Demo starten… (de eerste keer een paar seconden)" : "Even laden…"} />;
   if (!uid) return DEMO ? <PersonaPicker /> : <Welcome />;
