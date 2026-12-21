@@ -7,7 +7,7 @@ import type { Me } from "@/lib/types";
 
 export type Mode = "ouder" | "oppas";
 
-interface Toast { id: number; text: string; tone: "info" | "error" | "push"; url?: string }
+interface Toast { id: number; text: string; tone: "info" | "ok" | "error" | "push"; url?: string }
 
 interface Ctx {
   backend: Backend;
@@ -18,7 +18,7 @@ interface Ctx {
   refresh: () => Promise<void>;
   toast: (text: string, tone?: Toast["tone"], url?: string) => void;
   /** Voert een actie uit, toont een fout als die er is, verwerkt meldingen en ververst. */
-  act: <T>(fn: () => Promise<T>, okText?: string) => Promise<T | undefined>;
+  act: <T>(fn: () => Promise<T>, okText?: string, opts?: { onError?: (message: string) => void }) => Promise<T | undefined>;
   version: number;
   /** Welke kant van de app je ziet. Wie ouder én oppas is, kan wisselen. */
   mode: Mode;
@@ -97,16 +97,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => { cancelled = true; };
   }, [refresh, toast]);
 
-  const act = useCallback(async <T,>(fn: () => Promise<T>, okText?: string) => {
+  const [pending, setPending] = useState(0);
+  const act = useCallback(async <T,>(fn: () => Promise<T>, okText?: string, opts?: { onError?: (message: string) => void }) => {
+    setPending((n) => n + 1);
     try {
       const r = await fn();
       await backendRef.current!.afterWrite();
       await refresh();
-      if (okText) toast(okText);
+      if (okText) toast(okText, "ok");
       return r;
     } catch (e) {
-      toast(errorMessage(e), "error");
+      const m = errorMessage(e);
+      toast(m, "error");
+      opts?.onError?.(m);
       return undefined;
+    } finally {
+      setPending((n) => n - 1);
     }
   }, [refresh, toast]);
 
@@ -118,12 +124,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     <AppCtx.Provider value={value}>
       {children}
       <div className="fixed inset-x-0 top-0 z-50 flex flex-col items-center gap-2 p-3 pointer-events-none" aria-live="polite">
+        {pending > 0 && (
+          <div role="status" className="pointer-events-none flex items-center gap-2 rounded-full border-2 border-ink bg-card px-4 py-2 text-sm font-bold text-ink shadow-card">
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-ink border-t-transparent" aria-hidden />Bezig…
+          </div>
+        )}
         {toasts.map((t) => (
           <a key={t.id} href={t.url ?? undefined}
             className={`pointer-events-auto w-full max-w-md animate-sheet rounded-[22px] px-4 py-3 text-sm font-semibold shadow-float backdrop-blur-2xl ${
-              t.tone === "error" ? "bg-red-600 text-white" : t.tone === "push" ? "bg-ink/90 text-bg" : "border border-line bg-[var(--glass)] text-ink"}`}>
+              t.tone === "error" ? "bg-red-600 text-white" : t.tone === "ok" ? "border-2 border-ink bg-mint text-white" : t.tone === "push" ? "bg-ink/90 text-bg" : "border border-line bg-[var(--glass)] text-ink"}`}>
             {t.tone === "push" && <span className="block text-xs opacity-70">Melding (demo)</span>}
-            {t.text}
+            {t.tone === "ok" && <span aria-hidden>✓ </span>}{t.text}
           </a>
         ))}
       </div>

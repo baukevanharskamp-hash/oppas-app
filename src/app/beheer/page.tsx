@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useApp, useRpc } from "@/components/AppProvider";
 import { Gate } from "@/components/Gate";
-import { Avatar, Empty, Modal, Page, Section, Spinner } from "@/components/ui";
+import { Avatar, Empty, Modal, Page, SaveButton, Section, Spinner } from "@/components/ui";
 import { Clock3, Flag, ThumbsDown, ThumbsUp, X, Zap } from "lucide-react";
 import { showPostcode } from "@/lib/address";
 import { DEMO } from "@/lib/config";
@@ -177,7 +177,7 @@ function Reports({ d }: { d: Overview }) {
 }
 
 function Sms({ d }: { d: Overview }) {
-  const { backend, act } = useApp();
+  const { backend } = useApp();
   const [on, setOn] = useState(d.settings.sms_enabled);
   const [limit, setLimit] = useState(String(d.settings.sms_monthly_limit_eur));
   const [cost, setCost] = useState(String(d.settings.sms_cost_eur));
@@ -195,7 +195,7 @@ function Sms({ d }: { d: Overview }) {
         </div>
         <label className="block"><span className="label">Naam van de wijk</span><input className="input" value={wijk} onChange={(e) => setWijk(e.target.value)} /></label>
         <p className="text-xs text-ink-soft">Sms gaat alleen als dit aan staat én de sms-dienst op de server is ingesteld (zie README). Is de limiet bereikt, dan valt de app terug op het volgende kanaal.</p>
-        <button className="btn-ink w-full" onClick={() => act(() => backend.call("admin_update_settings", { p_wijk: wijk, p_sms_enabled: on, p_limit: Number(limit.replace(",", ".")) || 0, p_cost: Number(cost.replace(",", ".")) || 0 }), "Opgeslagen.")}>Opslaan</button>
+        <SaveButton onSave={() => backend.call("admin_update_settings", { p_wijk: wijk, p_sms_enabled: on, p_limit: Number(limit.replace(",", ".")) || 0, p_cost: Number(cost.replace(",", ".")) || 0 })} />
       </div>
     </Section>
   );
@@ -237,7 +237,7 @@ interface Stat {
 
 /** Inzicht per oppas: wie reageert snel, zegt ja, komt afspraken na en wordt weer gevraagd. */
 function SitterStats({ d }: { d: Overview }) {
-  const { backend, act } = useApp();
+  const { backend } = useApp();
   const { data } = useRpc<Stat[]>("admin_sitter_stats");
   const [sort, setSort] = useState<"score" | "snel" | "tarief">("score");
   const [prio, setPrio] = useState(String(d.settings.admin_priority_minutes ?? 30));
@@ -289,7 +289,7 @@ function SitterStats({ d }: { d: Overview }) {
         <div className="card space-y-3">
           <p className="flex gap-2 text-sm text-ink-soft"><Zap size={18} className="shrink-0 text-coral" />Zoek jij een oppas en vraagt iemand anders tegelijk? Dan krijgen oppassers die jouw verzoek nog open hebben het andere verzoek pas later.</p>
           <label className="block"><span className="label">Minuten voorrang (0 = uit)</span><input inputMode="numeric" className="input" value={prio} onChange={(e) => setPrio(e.target.value)} /></label>
-          <button className="btn-ink w-full" onClick={() => act(() => backend.call("admin_set_priority", { p_minutes: Number(prio) || 0 }), "Opgeslagen.")}>Opslaan</button>
+          <SaveButton onSave={() => backend.call("admin_set_priority", { p_minutes: Number(prio) || 0 })} />
         </div>
       </Section>
     </>
@@ -339,7 +339,7 @@ function Fees() {
           <label className="min-w-0"><span className="label">Spoedoproep (€)</span><input className="input" inputMode="decimal" value={v.boost} onChange={set("boost")} /></label>
         </div>
         <label className="block"><span className="label">Jouw bunq.me-naam</span><input className="input" placeholder="bunq.me/…" value={v.bunq} onChange={set("bunq")} /></label>
-        <button className="btn-ink w-full" onClick={() => act(() => backend.call("admin_set_fee", { p_price: num(v.price), p_bunq_me: v.bunq, p_boost: num(v.boost) }), "Opgeslagen.")}>Opslaan</button>
+        <SaveButton onSave={() => backend.call("admin_set_fee", { p_price: num(v.price), p_bunq_me: v.bunq, p_boost: num(v.boost) })} />
       </div>
       {d.recent.length > 0 && <>
         <input className="input" placeholder="Zoek op code of naam" inputMode="search" value={zoek} onChange={(e) => setZoek(e.target.value)} aria-label="Zoek op code of naam" />

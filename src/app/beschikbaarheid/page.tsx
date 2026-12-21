@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useApp, useRpc } from "@/components/AppProvider";
 import { Gate } from "@/components/Gate";
-import { Empty, Page, Section, Spinner } from "@/components/ui";
+import { Empty, Page, SaveButton, Section, Spinner } from "@/components/ui";
 import { formatDate, todayLocal, toMinutes, fromMinutes, weekdayName, weekdayShort } from "@/lib/domain/time";
 
 interface Rule { id?: string; weekday: number; start_time: string; end_time: string; kind: "beschikbaar" | "niet_beschikbaar" }
@@ -27,7 +27,7 @@ export default function Beschikbaarheid() {
 }
 
 function Editor() {
-  const { me, backend, act } = useApp();
+  const { me, backend } = useApp();
   const { data } = useRpc<{ rules: Rule[]; exceptions: Ex[] }>("get_availability", { p_user: null });
   const [grid, setGrid] = useState<Record<string, "aan" | "deels" | "uit">>({});
   const [touched, setTouched] = useState<Set<number>>(new Set());
@@ -72,7 +72,7 @@ function Editor() {
       });
       if (cur) rules.push(mk(d, cur));
     }
-    await act(() => backend.call("set_availability", { p_kind: "beschikbaar", p_rules: rules }), "Beschikbaarheid opgeslagen.");
+    await backend.call("set_availability", { p_kind: "beschikbaar", p_rules: rules });
   }
 
   const limits = me.guardians.find((g) => g.approved) ?? me.guardians[0];
@@ -100,7 +100,7 @@ function Editor() {
         </table>
         <p className="mt-2 text-xs text-ink-soft">½ = deels beschikbaar (eigen tijden). Tik om het hele blok aan te zetten.</p>
       </div>
-      <button className="btn-primary w-full" disabled={!dirty} onClick={save}>Rooster opslaan</button>
+      <SaveButton className="btn-primary w-full" disabled={!dirty} okText="Beschikbaarheid opgeslagen." onSave={save}>Rooster opslaan</SaveButton>
 
       <NotMoments rules={data.rules.filter((r) => r.kind === "niet_beschikbaar")} />
       <Holidays exceptions={data.exceptions} />

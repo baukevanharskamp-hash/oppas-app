@@ -4,7 +4,7 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { useApp, useRpc } from "@/components/AppProvider";
 import { Gate } from "@/components/Gate";
-import { Avatar, Empty, Page, ReportButton, Section, Spinner, StatusBadge } from "@/components/ui";
+import { Avatar, Empty, Page, ReportButton, SaveButton, Section, Spinner, StatusBadge } from "@/components/ui";
 import { SitterSummary } from "@/components/SitterCard";
 import { GuardianDecline, watchStatus, type Watch } from "@/components/Guardian";
 import { ChevronLeft, ChevronRight, Eye, Megaphone, Pencil } from "lucide-react";
@@ -203,19 +203,18 @@ function BoostCard({ requestId, sent }: { requestId: string; sent?: { reached: n
 
 /** Verzoek aanpassen. Andere tijd: wie al reageerde, krijgt bericht en reageert opnieuw. */
 function EditRequest({ d, locked, onDone }: { d: Detail; locked: boolean; onDone: () => void }) {
-  const { backend, act } = useApp();
+  const { backend } = useApp();
   const r = d.request;
   const [f, setF] = useState({ start: r.start_time.slice(0, 5), end: r.end_time.slice(0, 5), note: r.note, kids: r.children_count,
     ages: r.children_ages.join(", "), budget: r.budget_per_hour != null ? String(r.budget_per_hour).replace(".", ",") : "" });
   const [tasks, setTasks] = useState<string[]>(r.tasks ?? []);
   const retime = f.start !== r.start_time.slice(0, 5) || f.end !== r.end_time.slice(0, 5);
-  async function save() {
-    const ok = await act(() => backend.call("update_request", {
+  function save() {
+    return backend.call("update_request", {
       p_request: r.id, p_start_time: f.start, p_end_time: f.end, p_note: f.note, p_tasks: tasks, p_children_count: f.kids,
       p_children_ages: f.ages.split(/[,\s]+/).map((x) => parseInt(x)).filter((x) => !isNaN(x) && x >= 0 && x < 18),
       p_budget: f.budget ? Number(f.budget.replace(",", ".")) : null, p_allow_over_budget: r.allow_over_budget, p_min_age: r.min_sitter_age,
-    }).then(() => true), retime ? "Aangepast. Passende oppassers krijgen bericht en reageren opnieuw." : "Aangepast. Wie reageerde, krijgt bericht.");
-    if (ok) onDone();
+    });
   }
   return (
     <div className="card space-y-3">
@@ -233,7 +232,8 @@ function EditRequest({ d, locked, onDone }: { d: Detail; locked: boolean; onDone
       <label className="block"><span className="label">Budget per uur (€)</span><input className="input" inputMode="decimal" disabled={locked} value={f.budget} onChange={(e) => setF({ ...f, budget: e.target.value })} /></label>
       <div><span className="label">Wat doet de oppas?</span><TaskPicker value={tasks} onChange={setTasks} /></div>
       <label className="block"><span className="label">Notitie voor de oppas</span><textarea className="input min-h-20 py-2" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
-      <div className="grid grid-cols-2 gap-2"><button className="btn-ghost" onClick={onDone}>Annuleren</button><button className="btn-primary" onClick={save}>Opslaan</button></div>
+      <div className="grid grid-cols-2 gap-2"><button className="btn-ghost" onClick={onDone}>Annuleren</button><SaveButton className="btn-primary w-full" onSave={save} onSaved={onDone}
+        okText={retime ? "Aangepast. Passende oppassers krijgen bericht en reageren opnieuw." : "Aangepast. Wie reageerde, krijgt bericht."} /></div>
     </div>
   );
 }

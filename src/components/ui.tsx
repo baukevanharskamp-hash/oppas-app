@@ -38,6 +38,33 @@ export function Page({ title, subtitle, back, children, action, hero, wide }: {
   );
 }
 
+/** Opslaan-knop met zichtbare feedback: bezig, daarna "Opgeslagen" of een foutmelding onder de knop. */
+export function SaveButton({ onSave, okText = "Opgeslagen.", onSaved, className = "btn-ink w-full", disabled, children = "Opslaan" }: {
+  onSave: () => Promise<unknown>; okText?: string; onSaved?: () => void; className?: string; disabled?: boolean; children?: React.ReactNode;
+}) {
+  const { act } = useApp();
+  const [state, setState] = useState<"idle" | "busy" | "done">("idle");
+  const [error, setError] = useState<string | null>(null);
+  async function click() {
+    setState("busy"); setError(null);
+    const ok = await act(async () => { await onSave(); return true as const; }, okText, { onError: setError });
+    if (ok) {
+      setState("done");
+      setTimeout(() => setState((s) => (s === "done" ? "idle" : s)), 2500);
+      onSaved?.();
+    } else setState("idle");
+  }
+  return (
+    <div className={className.includes("w-full") ? "w-full" : undefined}>
+      <button type="button" className={`${className} ${state === "done" ? "!bg-mint !text-white" : ""}`} disabled={disabled || state === "busy"} aria-busy={state === "busy"} onClick={click}>
+        {state === "busy" ? <><span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden />Bezig met opslaan…</>
+          : state === "done" ? <>✓ Opgeslagen</> : children}
+      </button>
+      {error && <p role="alert" className="mt-2 text-sm font-semibold text-red-700">Niet opgeslagen: {error}</p>}
+    </div>
+  );
+}
+
 export function Spinner({ label }: { label?: string }) {
   return (
     <div className="mx-auto max-w-xl space-y-4 px-5 pt-24" aria-busy="true" aria-label={label ?? "Laden"}>

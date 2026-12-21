@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Banknote, Check, CircleCheck, Clock3, Copy, Hourglass, Landmark, Send, Share2, X } from "lucide-react";
 import { useApp } from "./AppProvider";
-import { Modal } from "./ui";
+import { Modal, SaveButton } from "./ui";
 import { euro } from "@/lib/domain/messages";
 import { formatDate, formatSlot, slotInstants, toMinutes } from "@/lib/domain/time";
 import type { Booking, Me } from "@/lib/types";
@@ -170,7 +170,7 @@ function ParentPay({ b }: { b: Booking }) {
 
 /** Betaalgegevens van de oppas (alleen zichtbaar voor wie een bevestigde afspraak met je heeft). */
 export function PaymentSettings({ me }: { me: Me }) {
-  const { backend, act } = useApp();
+  const { backend } = useApp();
   const [iban, setIban] = useState(me.iban ?? "");
   const [link, setLink] = useState(me.pay_link ?? "");
   return (
@@ -179,7 +179,7 @@ export function PaymentSettings({ me }: { me: Me }) {
       <label className="block"><span className="label">IBAN</span><input className="input font-mono" value={iban} onChange={(e) => setIban(e.target.value)} placeholder="NL00 BANK 0123 4567 89" autoComplete="off" /></label>
       <label className="block"><span className="label">Vaste betaallink (optioneel)</span><input className="input" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://bunq.me/jouwnaam" /></label>
       <p className="text-xs text-ink-soft">Een bunq.me-link krijgt automatisch het bedrag mee. Tikkie maak je per keer in de Tikkie-app; de app kopieert het bedrag voor je.</p>
-      <button className="btn-ink w-full" onClick={() => act(() => backend.call("set_payment_details", { p_iban: iban, p_pay_link: link.trim() }), "Betaalgegevens opgeslagen.")}>Opslaan</button>
+      <SaveButton okText="Betaalgegevens opgeslagen." onSave={() => backend.call("set_payment_details", { p_iban: iban, p_pay_link: link.trim() })} />
     </div>
   );
 }

@@ -9,9 +9,10 @@ import { PaymentSettings } from "@/components/Hours";
 import { TourButton } from "@/components/Tour";
 import { useApp, useRpc } from "@/components/AppProvider";
 import { Gate } from "@/components/Gate";
-import { Avatar, Modal, ModeSwitch, Page, Section } from "@/components/ui";
+import { Avatar, Modal, ModeSwitch, Page, SaveButton, Section } from "@/components/ui";
 import { enablePush, pushSupport } from "@/components/Push";
 import { DEMO } from "@/lib/config";
+import { Baby, Download, LogOut, Trash2, UserPlus } from "lucide-react";
 import { TAGS, type Channel, type Me } from "@/lib/types";
 
 const CHANNEL_LABEL: Record<Channel, string> = { push: "Pushbericht", email: "E-mail", sms: "Sms" };
@@ -86,17 +87,17 @@ function Details({ me }: { me: Me }) {
             <label className="flex items-center gap-2"><input type="checkbox" className="h-5 w-5 accent-coral" checked={f.sitter} onChange={set("sitter")} /> Ik pas op</label>
           </div>
         )}
-        <button className="btn-ink w-full" disabled={!!addr.postcode && !addr.house} onClick={() => act(() => backend.call("update_profile", {
+        <SaveButton disabled={!!addr.postcode && !addr.house} onSave={() => backend.call("update_profile", {
           p_first_name: f.first, p_last_name: f.last, p_phone: f.phone, p_email: f.email, p_street_id: addr.street_id || me.street_id,
           p_street_name: addr.street_name, p_postcode: addr.postcode || null, p_house_number: addr.house || me.house_number, p_is_parent: f.parent, p_is_sitter: f.sitter, p_photo_url: f.photo,
-        }), "Opgeslagen.")}>Opslaan</button>
+        })} />
       </div>
     </Section>
   );
 }
 
 function SitterProfile({ me }: { me: Me }) {
-  const { backend, act } = useApp();
+  const { backend } = useApp();
   const s = me.sitter ?? { experience_tags: [], experience_text: "", hourly_rate: 0 };
   const [tags, setTags] = useState<string[]>(s.experience_tags);
   const [text, setText] = useState(s.experience_text);
@@ -111,7 +112,7 @@ function SitterProfile({ me }: { me: Me }) {
         <label className="block"><span className="label">Over jou</span><textarea className="input min-h-24 py-2" value={text} onChange={(e) => setText(e.target.value)} placeholder="Ervaring, wat je leuk vindt, cursussen…" /></label>
         <label className="block"><span className="label">Uurtarief (€)</span><input className="input" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} /></label>
         <p className="text-xs text-ink-soft">Anderen zien: voornaam, leeftijd, straat, ervaring en tarief{me.age < 18 ? ". Geen achternaam." : "."}</p>
-        <button className="btn-ink w-full" onClick={() => act(() => backend.call("save_sitter_profile", { p_tags: tags, p_text: text, p_rate: Number(rate.replace(",", ".")) || 0 }), "Opgeslagen.")}>Opslaan</button>
+        <SaveButton onSave={() => backend.call("save_sitter_profile", { p_tags: tags, p_text: text, p_rate: Number(rate.replace(",", ".")) || 0 })} />
       </div>
     </Section>
   );
@@ -140,7 +141,7 @@ function Notifications({ me }: { me: Me }) {
           ))}
         </ol>
         {off.length > 0 && <div className="flex flex-wrap gap-2">{off.map((c) => <button key={c} className="chip" onClick={() => setOrder([...order, c])}>+ {CHANNEL_LABEL[c]}</button>)}</div>}
-        <button className="btn-ink w-full" onClick={() => act(() => backend.call("set_contact_channels", { p_channels: order }), "Opgeslagen.")}>Voorkeur opslaan</button>
+        <SaveButton onSave={() => backend.call("set_contact_channels", { p_channels: order })}>Voorkeur opslaan</SaveButton>
         <div className="rounded-2xl bg-surface p-3 text-sm">
           {me.push_count > 0 ? <p className="font-semibold text-mint">Pushberichten staan aan op {me.push_count} {me.push_count === 1 ? "apparaat" : "apparaten"}.</p> :
             support === "ios-browser" ? <p>Op iPhone werken pushberichten alleen als je de app op je beginscherm zet. <Link className="underline" href="/installeren">Zo doe je dat</Link>.</p> :
@@ -178,8 +179,8 @@ function Children({ me }: { me: Me }) {
       <div className="card space-y-2">
         <p className="text-sm text-ink-soft">Wil je kind oppassen via de app? Maak een uitnodiging. Is je kind 12 tot 16, dan keur jij het account goed en stel je de eindtijden in. Vanaf 16 beheert je kind het account zelf; via jouw uitnodiging kun je wel meekijken. Ook voor je partner kun je een uitnodiging maken.</p>
         <div className="grid grid-cols-2 gap-2">
-          <button className="btn-ghost text-sm" onClick={() => makeInvite(true, "Kind")}>Uitnodiging voor mijn kind</button>
-          <button className="btn-ghost text-sm" onClick={() => makeInvite(false, "Huisgenoot")}>Uitnodiging voor huisgenoot</button>
+          <button className="btn-ink px-3 text-sm" onClick={() => makeInvite(true, "Kind")}><Baby size={18} className="shrink-0" />Kind uitnodigen</button>
+          <button className="btn-ink px-3 text-sm" onClick={() => makeInvite(false, "Huisgenoot")}><UserPlus size={18} className="shrink-0" />Huisgenoot uitnodigen</button>
         </div>
       </div>
       <Modal open={!!invite} onClose={() => setInvite(null)} title="Uitnodiging klaar">
@@ -211,10 +212,10 @@ function Privacy() {
   return (
     <Section title="Privacy en account">
       <div className="card space-y-2">
-        <button className="btn-ghost w-full" onClick={exportData}>Mijn gegevens downloaden</button>
+        <button className="btn-ghost w-full" onClick={exportData}><Download size={18} />Mijn gegevens downloaden</button>
         <div className="flex justify-center gap-4 text-sm underline"><Link href="/privacy">Privacyverklaring</Link><Link href="/huisregels">Huisregels</Link><Link href="/installeren">Beginscherm</Link></div>
-        <button className="btn-ghost w-full" onClick={async () => { await backend.signOut(); await refresh(); }}>{DEMO ? "Ander persoon kiezen (demo)" : "Uitloggen"}</button>
-        <button className="btn-danger w-full" onClick={() => setDel(true)}>Account verwijderen</button>
+        <button className="btn-ghost w-full" onClick={async () => { await backend.signOut(); await refresh(); }}><LogOut size={18} />{DEMO ? "Ander persoon kiezen (demo)" : "Uitloggen"}</button>
+        <button className="btn-danger w-full" onClick={() => setDel(true)}><Trash2 size={18} />Account verwijderen</button>
       </div>
       <Modal open={del} onClose={() => setDel(false)} title="Account verwijderen">
         <p className="mb-2 text-sm">Al je gegevens worden definitief verwijderd: profiel, contactgegevens, beschikbaarheid, verzoeken en afspraken. Lopende afspraken worden geannuleerd. Dit kan niet ongedaan worden.</p>

@@ -21,6 +21,10 @@
   --glass: #ffffff;
   --shadow: 3px 3px 0 var(--ink);
   --shadow-lg: 5px 5px 0 var(--ink);
+  /* Tweede knop: salie getint, zodat hij herkenbaar een knop is. */
+  --btn-2: #dcebd7;
+  --btn-danger: #fde2d8;
+  --btn-danger-ink: #b3361a;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -34,6 +38,9 @@
     --glass: #2a231c;
     --shadow: 3px 3px 0 #000;
     --shadow-lg: 5px 5px 0 #000;
+    --btn-2: #3d5a3a;
+    --btn-danger: #5a2416;
+    --btn-danger-ink: #ffc2ad;
   }
 }
 
@@ -109,8 +116,8 @@ h1, h2, h3, .font-display { font-family: var(--font-display); font-variation-set
 @utility btn { @apply pressable inline-flex min-h-13 items-center justify-center gap-2 rounded-[16px] border-[2.5px] border-ink px-5 font-display font-extrabold shadow-card disabled:opacity-40 disabled:active:scale-100; }
 @utility btn-primary { @apply btn grad text-white; }
 @utility btn-ink { @apply btn bg-sun text-[#2a2118]; }
-@utility btn-ghost { @apply btn bg-card text-ink; }
-@utility btn-danger { @apply btn bg-[#fde2d8] text-[#b3361a]; }
+@utility btn-ghost { @apply btn bg-[var(--btn-2)] text-ink; }
+@utility btn-danger { @apply btn bg-[var(--btn-danger)] text-[var(--btn-danger-ink)]; }
 @utility card { @apply rounded-[20px] border-[2.5px] border-ink bg-card p-5 shadow-card; }
 @utility input { @apply min-h-13 w-full min-w-0 rounded-[14px] border-[2px] border-ink bg-card px-4 font-semibold text-ink outline-none transition placeholder:font-medium placeholder:text-ink-soft/60 focus:shadow-card; }
 @utility label { @apply mb-1.5 block text-[13px] font-bold text-ink; }

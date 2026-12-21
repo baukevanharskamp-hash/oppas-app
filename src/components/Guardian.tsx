@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useApp } from "./AppProvider";
-import { Modal } from "./ui";
+import { Modal, SaveButton } from "./ui";
 import type { Me } from "@/lib/types";
 
 export interface Watch { minor_id: string; first_name: string; answer: string | null; proposed: boolean; confirmed: boolean }
@@ -47,7 +47,7 @@ export function ChildCard({ c }: { c: Me["children"][number] }) {
       <p className="text-xs text-ink-soft">{c.first_name} krijgt alleen verzoeken die vóór deze tijd eindigen. Jij krijgt een kopie van elk bericht dat {c.first_name} krijgt, kunt per verzoek afzeggen en afspraken annuleren.</p>
       {c.approved ? (
         <div className="grid grid-cols-2 gap-2">
-          <button className="btn-ink" onClick={() => act(() => backend.call("guardian_set", { p_minor: c.minor_id, p_approve: true, p_max_weekday: wk, p_max_weekend: we }), "Opgeslagen.")}>Opslaan</button>
+          <SaveButton className="btn-ink w-full" onSave={() => backend.call("guardian_set", { p_minor: c.minor_id, p_approve: true, p_max_weekday: wk, p_max_weekend: we })} />
           <button className="btn-danger" onClick={() => act(() => backend.call("guardian_set", { p_minor: c.minor_id, p_approve: false, p_max_weekday: wk, p_max_weekend: we }), `${c.first_name} is gepauzeerd en krijgt geen verzoeken meer.`)}>Pauzeren</button>
         </div>
       ) : (
