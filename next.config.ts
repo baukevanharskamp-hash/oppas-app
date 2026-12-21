@@ -1,8 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Geen cacheComponents: dat werkt (nog) niet op Cloudflare Workers via OpenNext.
   poweredByHeader: false,
   turbopack: {
     rules: {

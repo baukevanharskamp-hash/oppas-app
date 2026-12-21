@@ -69,7 +69,7 @@ Voor een wijk van zo'n 50–150 huishoudens:
 | Dienst | Plan | Kosten | Grens die ertoe doet |
 | --- | --- | --- | --- |
 | Supabase | Free | € 0 | 500 MB database (ruim genoeg), pauzeert na 7 dagen zonder verkeer (de cron voorkomt dat) |
-| Vercel | Hobby | € 0 | Officieel voor niet-commercieel gebruik; 1 cron per dag (wij gebruiken Supabase cron) |
+| Cloudflare Workers | Free | € 0 | Commercieel gebruik toegestaan; 100.000 verzoeken per dag. (Vercel Hobby kan ook, maar is officieel niet-commercieel.) |
 | Resend | Free | € 0 | 3.000 e-mails per maand, 100 per dag |
 | Web Push | – | € 0 | Gratis via de browsers |
 | Twilio sms | Pay as you go | ca. € 0,10–0,11 per sms naar NL | Daarom uit, en met een maandlimiet (standaard € 10) |
@@ -120,7 +120,17 @@ De app is zonder winstoogmerk; de bijdrage dekt alleen onkosten zoals hosting en
 
 Mollie (iDEAL met automatische herkenning) vraagt een KvK-inschrijving; daarom is gekozen voor bunq.me op vertrouwen.
 
-Let op: met inkomsten is Vercel Hobby officieel niet meer toegestaan. Gratis alternatieven die dat wel toestaan: Netlify of Cloudflare. De app is een standaard Next.js-app en draait daar ook.
+### Hosting op Cloudflare Workers
+
+Omdat de app een bijdrage vraagt, draait hij op Cloudflare Workers (gratis, commercieel toegestaan) via de OpenNext-adapter (`wrangler.jsonc`, `open-next.config.ts`). `cacheComponents` staat uit, omdat OpenNext dat nog niet ondersteunt.
+
+- Lokaal testen in de Workers-runtime: `npm run preview`.
+- Automatisch deployen: Cloudflare-dashboard → Workers & Pages → Create → Import a repository → deze repo, branch `main`. Build command `npx opennextjs-cloudflare build`, deploy command `npx opennextjs-cloudflare deploy`.
+- Build-variabelen (Settings → Build → Build variables): alle `NEXT_PUBLIC_*`, want die gaan bij het bouwen in de code.
+- Runtime (Settings → Variables and Secrets): alle overige variabelen uit `.env.example`, geheime als Secret. `APP_URL` = het eigen domein.
+- Eigen domein: Settings → Domains & Routes → Custom domain. Het domein moet daarvoor in Cloudflare DNS staan.
+- Na de verhuizing: Supabase Auth Site URL en `supabase/cron.sql` naar het nieuwe adres.
+
 
 ## Nog niet in versie 1
 

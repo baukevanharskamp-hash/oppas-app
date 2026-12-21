@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "main": ".open-next/worker.js",
+  "name": "oppas-app",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "oppas-app" }],
+  "observability": { "enabled": true },
+  // Variabelen en geheimen staan in het Cloudflare-dashboard; een deploy laat ze staan.
+  "keep_vars": true
+}
