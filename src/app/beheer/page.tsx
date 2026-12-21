@@ -2,11 +2,12 @@
 import { useState } from "react";
 import { useApp, useRpc } from "@/components/AppProvider";
 import { Gate } from "@/components/Gate";
-import { Empty, Modal, Page, Section, Spinner } from "@/components/ui";
+import { Avatar, Empty, Modal, Page, Section, Spinner } from "@/components/ui";
+import { Clock3, Flag, ShieldCheck, ThumbsDown, ThumbsUp, Zap } from "lucide-react";
 import { DEMO, FEATURE_BIJDRAGE } from "@/lib/config";
 
 interface Overview {
-  settings: { wijk_name: string; sms_enabled: boolean; sms_monthly_limit_eur: number; sms_cost_eur: number };
+  settings: { wijk_name: string; sms_enabled: boolean; sms_monthly_limit_eur: number; sms_cost_eur: number; admin_priority_minutes: number };
   streets: { id: string; name: string; active: boolean }[];
   invites: { id: string; token: string; label: string; for_minor: boolean; created_at: string; expires_at: string; used_at: string | null; used_by_name: string | null }[];
   members: { id: string; first_name: string; street: string; is_parent: boolean; is_sitter: boolean; is_admin: boolean; status: string; age: number; household: string; guardian_approved: boolean | null }[];
@@ -16,7 +17,7 @@ interface Overview {
   sms: { spent_this_month: number; count_this_month: number };
 }
 
-const TABS = ["Uitnodigen", "Leden", "Straten", "Meldingen", "Sms", "Feedback"] as const;
+const TABS = ["Oppassers", "Uitnodigen", "Leden", "Straten", "Meldingen", "Sms", "Feedback"] as const;
 
 export default function Beheer() {
   return <Gate><Admin /></Gate>;
@@ -25,7 +26,7 @@ export default function Beheer() {
 function Admin() {
   const { me } = useApp();
   const { data, error } = useRpc<Overview>(me?.is_admin ? "admin_overview" : null);
-  const [tab, setTab] = useState<(typeof TABS)[number]>("Uitnodigen");
+  const [tab, setTab] = useState<(typeof TABS)[number]>("Oppassers");
   if (!me?.is_admin) return <Page title="Beheer" back="/"><Empty>Alleen voor de beheerder.</Empty></Page>;
   if (error) return <Page title="Beheer" back="/"><Empty>{error}</Empty></Page>;
   if (!data) return <Spinner />;
@@ -40,6 +41,7 @@ function Admin() {
           </button>
         ))}
       </div>
+      {tab === "Oppassers" && <SitterStats d={data} />}
       {tab === "Uitnodigen" && <Invites d={data} />}
       {tab === "Leden" && <Members d={data} />}
       {tab === "Straten" && <Streets d={data} />}
@@ -199,5 +201,81 @@ function DemoTools() {
         <button className="btn-danger w-full text-sm" onClick={async () => { await backend.reset!(); await refresh(); location.reload(); }}>Demo opnieuw beginnen</button>
       </div>
     </Section>
+  );
+}
+
+interface Stat {
+  id: string; first_name: string; age: number; status: string; street: string; hourly_rate: number | null; vog: boolean;
+  asked: number; said_yes: number; said_no: number; no_answer: number; chosen: number; confirmed: number; done: number;
+  cancelled_by_sitter: number; declined_proposals: number; median_response_min: number | null;
+  feedback_yes: number; feedback_no: number; reports: number; last_booking: string | null;
+}
+
+/** Inzicht per oppas: wie reageert snel, zegt ja, komt afspraken na en wordt weer gevraagd. */
+function SitterStats({ d }: { d: Overview }) {
+  const { backend, act } = useApp();
+  const { data } = useRpc<Stat[]>("admin_sitter_stats");
+  const [sort, setSort] = useState<"score" | "snel" | "tarief">("score");
+  const [prio, setPrio] = useState(String(d.settings.admin_priority_minutes ?? 30));
+  if (!data) return <div className="skeleton h-40" />;
+  const score = (s: Stat) => (s.asked ? s.said_yes / s.asked : 0) * 40 + (s.chosen ? s.confirmed / s.chosen : 0) * 30
+    + (s.feedback_yes + s.feedback_no ? s.feedback_yes / (s.feedback_yes + s.feedback_no) : 0.5) * 30
+    - s.cancelled_by_sitter * 10 - s.reports * 15;
+  const list = [...data].filter((s) => s.status !== "paused").sort((a, b) =>
+    sort === "snel" ? (a.median_response_min ?? 1e9) - (b.median_response_min ?? 1e9)
+      : sort === "tarief" ? Number(a.hourly_rate ?? 99) - Number(b.hourly_rate ?? 99) : score(b) - score(a));
+  const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "–");
+  const fmtMin = (m: number | null) => m == null ? "–" : m < 60 ? `${m} min` : `${Math.round(m / 60)} u`;
+  return (
+    <>
+      <div className="flex gap-2">
+        {([["score", "Beste match"], ["snel", "Snelst"], ["tarief", "Goedkoopst"]] as const).map(([k, l]) => (
+          <button key={k} className={sort === k ? "chip-on" : "chip"} onClick={() => setSort(k)}>{l}</button>
+        ))}
+      </div>
+      {list.map((s, i) => (
+        <article key={s.id} className="card space-y-3">
+          <div className="flex items-center gap-3">
+            <span className="w-5 text-center text-sm font-extrabold text-ink-soft">{i + 1}</span>
+            <Avatar name={s.first_name} />
+            <div className="min-w-0 flex-1">
+              <p className="font-bold">{s.first_name} <span className="font-semibold text-ink-soft">· {s.age}</span>{s.vog && <ShieldCheck size={14} className="ml-1 inline text-mint" />}</p>
+              <p className="text-sm text-ink-soft">{s.street}{s.hourly_rate != null ? ` · €${Number(s.hourly_rate).toFixed(2).replace(".", ",")}/u` : ""}{s.last_booking ? ` · laatst ${s.last_booking.slice(5).split("-").reverse().join("-")}` : ""}</p>
+            </div>
+            {s.status === "pending" && <span className="badge bg-sun/25 text-amber-700">wacht</span>}
+          </div>
+          <div className="grid grid-cols-4 gap-2 text-center">
+            <Kpi label="zegt ja" value={pct(s.said_yes, s.asked)} sub={`${s.said_yes}/${s.asked}`} />
+            <Kpi label="komt na" value={pct(s.confirmed, s.chosen)} sub={`${s.confirmed}/${s.chosen}`} />
+            <Kpi label="reactie" value={fmtMin(s.median_response_min)} sub="mediaan" />
+            <Kpi label="gedaan" value={String(s.done)} sub="keer" />
+          </div>
+          <div className="flex flex-wrap gap-2 text-xs">
+            <span className="badge bg-mint/14 text-mint"><ThumbsUp size={12} />{s.feedback_yes}</span>
+            <span className="badge bg-ink/6 text-ink-soft"><ThumbsDown size={12} />{s.feedback_no}</span>
+            {s.no_answer > 0 && <span className="badge bg-ink/6 text-ink-soft"><Clock3 size={12} />{s.no_answer}× geen reactie</span>}
+            {s.cancelled_by_sitter > 0 && <span className="badge bg-red-500/10 text-red-600">{s.cancelled_by_sitter}× zelf afgezegd</span>}
+            {s.reports > 0 && <span className="badge bg-red-500/10 text-red-600"><Flag size={12} />{s.reports} melding</span>}
+          </div>
+        </article>
+      ))}
+      <Section title="Voorrang">
+        <div className="card space-y-3">
+          <p className="flex gap-2 text-sm text-ink-soft"><Zap size={18} className="shrink-0 text-coral" />Zoek jij een oppas en vraagt iemand anders tegelijk? Dan krijgen oppassers die jouw verzoek nog open hebben het andere verzoek pas later.</p>
+          <label className="block"><span className="label">Minuten voorrang (0 = uit)</span><input inputMode="numeric" className="input" value={prio} onChange={(e) => setPrio(e.target.value)} /></label>
+          <button className="btn-ink w-full" onClick={() => act(() => backend.call("admin_set_priority", { p_minutes: Number(prio) || 0 }), "Opgeslagen.")}>Opslaan</button>
+        </div>
+      </Section>
+    </>
+  );
+}
+
+function Kpi({ label, value, sub }: { label: string; value: string; sub: string }) {
+  return (
+    <div className="rounded-2xl bg-card-2 px-1 py-2">
+      <p className="text-[17px] font-extrabold leading-tight">{value}</p>
+      <p className="text-[11px] font-semibold text-ink-soft">{label}</p>
+      <p className="text-[10px] text-ink-soft/70">{sub}</p>
+    </div>
   );
 }

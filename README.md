@@ -77,6 +77,13 @@ Voor een wijk van zo'n 50–150 huishoudens:
 
 **Totaal: € 0** zolang sms uit staat. Met sms aan: maximaal je ingestelde limiet. Push en e-mail zijn de standaard; sms is het vangnet.
 
+## Ouders van tieners, uren en betalen, beheer
+
+- **Meekijken (`/kinderen`).** De gekoppelde ouder van een tiener krijgt een kopie van elk bericht dat de tiener krijgt (zonder spoedladder), ziet per verzoek wat de tiener antwoordde, kan namens de tiener afzeggen (`guardian_decline`), afspraken annuleren, eindtijden instellen en het account pauzeren.
+- **Uren en betalen.** Na de begintijd dient een van beide kanten de uren in (`submit_hours`), de andere kant bevestigt of wijst af (`answer_hours`). De app rekent het bedrag uit. De oppas stuurt het betaalverzoek met één tik via WhatsApp of delen, met IBAN en/of betaallink (bunq.me krijgt het bedrag automatisch mee). Tikkie heeft alleen een zakelijke API; daarom zet de app bedrag en omschrijving klaar om te kopiëren en opent Tikkie. Geld loopt nooit via de app. IBAN en betaallink staan in `user_private` en vallen onder dezelfde RLS-regel als telefoon en e-mail.
+- **Beheer, tab Oppassers.** Per oppas: hoe vaak gevraagd, ja/nee, geen reactie, gekozen, nagekomen, zelf afgezegd, mediane reactietijd, feedback en meldingen. Ook zichtbaar (alleen voor de beheerder) bij het kiezen uit reacties.
+- **Voorrang beheerder.** Heeft de beheerder een open verzoek dat overlapt, dan krijgen oppassers die daar nog niet op reageerden een gelijktijdig verzoek van een ander pas na `admin_priority_minutes` (standaard 30, instelbaar in Beheer, 0 = uit). Verzoeken van de beheerder staan bovenaan in de inbox.
+
 ## Verdienmodel (staat uit)
 
 De app is en blijft zonder commissie en zonder betalingen in de app. Wil je je uren ooit terugverdienen, dan zijn dit soepele opties die passen bij een buurtapp:

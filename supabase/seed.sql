@@ -157,3 +157,7 @@ insert into public.events (type, payload) values
 -- Eén ongebruikte uitnodiging om de onboarding te proberen.
 insert into public.invites (token, label, created_by) values
   ('demo-uitnodiging', 'Fam. Nieuw', '00000000-0000-4000-8000-000000000c01');
+
+-- Betaalgegevens van Noor (voorbeeld-IBAN uit de documentatie, geen echte rekening).
+update public.user_private set iban = 'NL91ABNA0417164300', pay_link = 'https://bunq.me/voorbeeld'
+  where user_id = '00000000-0000-4000-8000-000000000d03';

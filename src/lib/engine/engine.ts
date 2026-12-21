@@ -43,6 +43,8 @@ interface NotifyOpts {
   dedupe: string;
   /** Eigen tekst voor de kopie aan de ouder van een tiener (anders een algemene kopie). */
   guardianCopy?: (child: string) => Message;
+  /** Pas zoveel minuten later versturen. */
+  delayMinutes?: number;
   /** Interne vlag: dit is zelf al een kopie. */
   isCopy?: boolean;
 }
@@ -78,8 +80,9 @@ export class Engine {
     const rows: Json[] = [];
     for (const r of recips.values()) {
       const mm = typeof m === "function" ? m(r) : m;
+      const from = o.delayMinutes ? new Date(now.getTime() + o.delayMinutes * 60000) : now;
       const plan = planDeliveries(r, avail, {
-        now, urgent: !!o.urgent, escalateAfterMinutes: o.escalateAfterMinutes ?? null,
+        now: from, urgent: !!o.urgent, escalateAfterMinutes: o.escalateAfterMinutes ?? null,
       });
       const base = { user_id: r.id, kind: mm.kind, title: mm.title, body: mm.body, url: mm.url,
         request_id: o.requestId ?? null, booking_id: o.bookingId ?? null };
@@ -91,7 +94,7 @@ export class Engine {
       for (const p of plan) {
         rows.push({ ...base, channel: p.channel, scheduled_for: p.at.toISOString(), escalation_step: p.step,
           reason: p.at.getTime() > now.getTime() + 1000
-            ? (p.step > 0 ? "spoedregel: volgend kanaal als er geen reactie komt" : "stille uren, wordt later verstuurd") : "",
+            ? (p.step > 0 ? "spoedregel: volgend kanaal als er geen reactie komt" : o.delayMinutes ? "wordt iets later verstuurd" : "stille uren, wordt later verstuurd") : "",
           dedupe_key: `${o.dedupe}:${r.id}:${p.channel}` });
       }
     }
@@ -104,7 +107,7 @@ export class Engine {
         const mm = typeof m === "function" ? m(r) : m;
         const copy = o.guardianCopy ? o.guardianCopy(r.first_name) : msg.kopie(mm, r.first_name);
         await this.notify(r.guardian_ids, copy, {
-          requestId: o.requestId, bookingId: o.bookingId, dedupe: `${o.dedupe}:kopie:${r.id}`, isCopy: true,
+          requestId: o.requestId, bookingId: o.bookingId, dedupe: `${o.dedupe}:kopie:${r.id}`, isCopy: true, delayMinutes: o.delayMinutes,
         }, now);
       }
     }
@@ -191,6 +194,7 @@ export class Engine {
     }
     for (const b of w.feedback ?? []) {
       await this.notify([b.parent_id], msg.feedback(names[b.sitter_id]), { bookingId: b.id, dedupe: `feedback:${b.id}` }, now);
+      await this.notify([b.sitter_id], msg.urenDoorgeven(names[b.parent_id]), { bookingId: b.id, dedupe: `uren_doorgeven:${b.id}` }, now);
     }
     await this.sendDue(now);
   }
@@ -212,10 +216,12 @@ export class Engine {
         await this.svc("svc_save_matches", { p_request: r.id, p_matches: matches });
         const parent = (await this.recipients([r.parent_id])).get(r.parent_id);
         const rr = { ...r, parent_first_name: parent?.first_name };
+        const held = new Set<string>(ctx.held_sitters ?? []);
+        const hold = Number(ctx.priority_minutes ?? 0);
         for (const m of matches) {
           await this.notify([m.sitter_id], msg.nieuwVerzoek(rr, m.fit_occurrence_ids.length, m.total_count), {
             urgent: r.is_urgent, escalateAfterMinutes: r.escalate_after_minutes, requestId: r.id,
-            dedupe: `nieuw:${r.id}`,
+            dedupe: `nieuw:${r.id}`, delayMinutes: held.has(m.sitter_id) && hold > 0 ? hold : 0,
           }, now);
         }
         return;
@@ -295,6 +301,29 @@ export class Engine {
         await this.notify([p.minor_id], msg.ouderAfgezegd(r, ctx.names[p.by] ?? "Je ouder"), {
           requestId: r.id, dedupe: `ouder_afgezegd:${r.id}:${p.minor_id}`, isCopy: true,
         }, now);
+        return;
+      }
+      case "hours_submitted": {
+        const c = await this.svc<Json>("svc_hours_context", { p_booking: p.booking_id });
+        const b = c.booking, h = c.hours;
+        // De andere kant krijgt bericht (een tiener-oppas krijgt het; diens ouder een kopie).
+        const to = p.side === "ouder" ? b.sitter_id : b.parent_id;
+        await this.notify([to], msg.urenIngediend(c.names[p.by] ?? "De ander", c.date, h.start_time, h.end_time, Number(h.hours), Number(h.amount)), {
+          bookingId: b.id, dedupe: `uren:${b.id}:${h.created_at}`,
+        }, now);
+        return;
+      }
+      case "hours_answered": {
+        const c = await this.svc<Json>("svc_hours_context", { p_booking: p.booking_id });
+        const b = c.booking, h = c.hours;
+        const by = c.names[p.by] ?? "De ander";
+        const key = `uren_antwoord:${b.id}:${h.answered_at}`;
+        if (p.accepted) {
+          if (p.by !== b.sitter_id) await this.notify([b.sitter_id], msg.urenBevestigd(by, Number(h.amount), true), { bookingId: b.id, dedupe: key }, now);
+          if (p.by !== b.parent_id) await this.notify([b.parent_id], msg.urenBevestigd(by, Number(h.amount), false), { bookingId: b.id, dedupe: key }, now);
+        } else {
+          await this.notify([h.submitted_by], msg.urenAfgewezen(by, h.answer_note), { bookingId: b.id, dedupe: key }, now);
+        }
         return;
       }
       case "minor_registered": {

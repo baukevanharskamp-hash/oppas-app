@@ -1,5 +1,7 @@
 "use client";
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { HoursBlock } from "@/components/Hours";
 import { useApp, useRpc } from "@/components/AppProvider";
 import { Gate } from "@/components/Gate";
 import { Avatar, ContactButtons, Empty, Modal, Page, ReportButton, Spinner, StatusBadge } from "@/components/ui";
@@ -14,7 +16,8 @@ export default function Afspraken() {
 
 function List() {
   const { data } = useRpc<Booking[]>("my_bookings");
-  const [tab, setTab] = useState<"komend" | "geweest">("komend");
+  const params = useSearchParams();
+  const [tab, setTab] = useState<"komend" | "geweest">(params.get("tab") === "geweest" ? "geweest" : "komend");
   const today = todayLocal();
   if (!data) return <Spinner />;
   const upcoming = data.filter((b) => b.date >= today && b.status !== "afgerond");
@@ -78,6 +81,8 @@ function BookingCard({ b }: { b: Booking }) {
       ) : b.status === "voorgesteld" ? (
         <p className="text-sm text-ink-soft">Wacht op bevestiging. Daarna zien jullie elkaars nummer.</p>
       ) : b.cancel_reason ? <p className="text-sm text-ink-soft">Reden: {b.cancel_reason}</p> : null}
+
+      <HoursBlock b={b} />
 
       <div className="flex flex-wrap items-center gap-3">
         {live && b.date >= today && <button className="text-sm font-medium text-red-700 underline" onClick={() => setCancel(true)}>Annuleren</button>}

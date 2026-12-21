@@ -58,7 +58,7 @@ function Summary({ d }: { d: Detail }) {
 }
 
 function OwnerView({ d }: { d: Detail }) {
-  const { backend, act } = useApp();
+  const { backend, act, me } = useApp();
   const r = d.request;
   const today = todayLocal();
   const bySitter = new Map<string, { s: Resp; occ: (string | null)[] }>();
@@ -71,6 +71,8 @@ function OwnerView({ d }: { d: Detail }) {
   const declined = new Set((d.responses ?? []).filter((x) => x.answer === "afgewezen").map((x) => x.sitter.id)).size;
   const activeBookings = (d.bookings ?? []).filter((b) => b.status !== "geannuleerd");
   const openOcc = d.occurrences.filter((o) => o.status === "open" && o.date >= today);
+  const stats = useRpc<AdminStat[]>(me?.is_admin ? "admin_sitter_stats" : null).data;
+  const statOf = (id: string) => stats?.find((x) => x.id === id);
 
   return (
     <Page title="Jouw verzoek" back="/">
@@ -103,6 +105,7 @@ function OwnerView({ d }: { d: Detail }) {
               return (
                 <div key={s.sitter.id} className="card space-y-3">
                   <Link href={`/oppas/${s.sitter.id}`}><SitterSummary s={s.sitter} /></Link>
+                  {statOf(s.sitter.id) && <StatLine s={statOf(s.sitter.id)!} />}
                   <div className="flex flex-wrap gap-2 text-xs">
                     {r.kind === "wekelijks" && <span className="badge bg-sky/12 text-sky">Kan op {can.length} van {s.total_count} datums</span>}
                     {s.over_budget && <span className="badge bg-sun/25 text-amber-700">Boven budget</span>}
@@ -228,4 +231,18 @@ function GuardianView({ d }: { d: Detail }) {
       })}
     </Page>
   );
+}
+
+interface AdminStat { id: string; asked: number; said_yes: number; chosen: number; confirmed: number; done: number; median_response_min: number | null; feedback_yes: number; feedback_no: number; cancelled_by_sitter: number }
+
+/** Alleen voor de beheerder: kort inzicht bij het kiezen. */
+function StatLine({ s }: { s: AdminStat }) {
+  const items = [
+    `${s.done}× opgepast`,
+    s.chosen ? `komt ${Math.round((s.confirmed / s.chosen) * 100)}% na` : null,
+    s.median_response_min != null ? `reageert in ~${s.median_response_min < 60 ? `${s.median_response_min} min` : `${Math.round(s.median_response_min / 60)} u`}` : null,
+    s.feedback_yes + s.feedback_no ? `${s.feedback_yes}/${s.feedback_yes + s.feedback_no} zou weer vragen` : null,
+    s.cancelled_by_sitter ? `${s.cancelled_by_sitter}× afgezegd` : null,
+  ].filter(Boolean);
+  return <p className="rounded-xl bg-violet/8 px-3 py-2 text-xs font-semibold text-violet">Beheer: {items.join(" · ")}</p>;
 }

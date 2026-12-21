@@ -19,7 +19,10 @@ create table public.app_settings (
   sms_enabled boolean not null default false,
   sms_monthly_limit_eur numeric(8,2) not null default 10,
   sms_cost_eur numeric(6,3) not null default 0.09,
-  reminder_hour int not null default 19 check (reminder_hour between 12 and 22)
+  reminder_hour int not null default 19 check (reminder_hour between 12 and 22),
+  -- Verzoeken van de beheerder gaan voor: een gelijktijdig verzoek van een ander gaat
+  -- zoveel minuten later naar oppassers die het verzoek van de beheerder nog open hebben (0 = uit).
+  admin_priority_minutes int not null default 30 check (admin_priority_minutes between 0 and 240)
 );
 insert into public.app_settings default values;
 
@@ -68,7 +71,10 @@ create table public.user_private (
   user_id uuid primary key references public.profiles(id) on delete cascade,
   last_name text not null default '',
   phone text not null default '',
-  email text not null default ''
+  email text not null default '',
+  -- Betaalgegevens van een oppas: alleen zichtbaar onder dezelfde regel als telefoon/e-mail.
+  iban text not null default '',
+  pay_link text not null default ''
 );
 
 -- Huisnummer: jijzelf, je huishouden, en de oppas (+ diens ouder) van een bevestigde boeking.
@@ -189,6 +195,24 @@ create table public.bookings (
 );
 create unique index bookings_one_active_per_occurrence on public.bookings (occurrence_id)
   where status in ('voorgesteld', 'bevestigd', 'afgerond');
+
+-- Gewerkte uren: een van beide partijen dient in, de ander bevestigt. Geld loopt nooit via de app.
+create table public.hours_claims (
+  booking_id uuid primary key references public.bookings(id) on delete cascade,
+  submitted_by uuid references public.profiles(id) on delete set null,
+  start_time time not null,
+  end_time time not null,
+  hours numeric(5,2) not null check (hours > 0 and hours <= 24),
+  rate numeric(5,2) not null check (rate >= 0 and rate < 100),
+  amount numeric(7,2) not null,
+  note text not null default '',
+  status text not null default 'ingediend' check (status in ('ingediend', 'bevestigd', 'afgewezen')),
+  answered_by uuid references public.profiles(id) on delete set null,
+  answered_at timestamptz,
+  answer_note text not null default '',
+  paid_at timestamptz,
+  created_at timestamptz not null default now()
+);
 
 create table public.private_feedback (
   id uuid primary key default gen_random_uuid(),
@@ -347,6 +371,7 @@ alter table public.request_matches enable row level security;
 alter table public.responses enable row level security;
 alter table public.bookings enable row level security;
 alter table public.private_feedback enable row level security;
+alter table public.hours_claims enable row level security;
 alter table public.reports enable row level security;
 alter table public.notification_log enable row level security;
 alter table public.push_subscriptions enable row level security;
@@ -416,6 +441,10 @@ create policy responses_read on public.responses for select to authenticated usi
 );
 create policy bookings_read on public.bookings for select to authenticated using (
   parent_id = auth.uid() or sitter_id = auth.uid() or is_guardian_of(sitter_id) or is_admin()
+);
+create policy hours_read on public.hours_claims for select to authenticated using (
+  exists (select 1 from bookings b where b.id = booking_id
+          and (b.parent_id = auth.uid() or b.sitter_id = auth.uid() or is_guardian_of(b.sitter_id)))
 );
 create policy feedback_read on public.private_feedback for select to authenticated using (is_admin());
 create policy reports_read on public.reports for select to authenticated
@@ -546,7 +575,7 @@ begin
       'household_id', p.household_id,
       'is_parent', p.is_parent, 'is_sitter', p.is_sitter, 'is_admin', p.is_admin, 'status', p.status,
       'photo_url', p.photo_url, 'contact_channels', to_jsonb(p.contact_channels),
-      'last_name', up.last_name, 'phone', up.phone, 'email', up.email,
+      'last_name', up.last_name, 'phone', up.phone, 'email', up.email, 'iban', up.iban, 'pay_link', up.pay_link,
       'house_number', ua.house_number, 'birthdate', ub.birthdate,
       'age', extract(year from age(current_date, ub.birthdate))::int,
       'sitter', (select to_jsonb(sp) - 'user_id' from sitter_profiles sp where sp.user_id = p.id),
@@ -842,7 +871,7 @@ language sql stable security invoker set search_path = public as $$
                     order by x.created_at desc limit 1),
       'proposed', exists (select 1 from bookings b where b.request_id = r.id and b.sitter_id = auth.uid()
                           and b.status = 'voorgesteld'))
-    order by r.start_date, r.start_time), '[]')
+    order by pp.is_admin desc, r.start_date, r.start_time), '[]')
   from request_matches m
   join requests r on r.id = m.request_id
   join profiles pp on pp.id = r.parent_id
@@ -984,7 +1013,10 @@ language sql stable security invoker set search_path = public as $$
                   'last_name', ppr.last_name, 'phone', ppr.phone, 'email', ppr.email,
                   'house_number', ppa.house_number),
       'sitter', jsonb_build_object('id', sp.id, 'first_name', sp.first_name, 'street', ss.name,
-                  'age', member_age(sp.id), 'last_name', spr.last_name, 'phone', spr.phone, 'email', spr.email),
+                  'age', member_age(sp.id), 'last_name', spr.last_name, 'phone', spr.phone, 'email', spr.email,
+                  'iban', spr.iban, 'pay_link', spr.pay_link,
+                  'hourly_rate', (select hourly_rate from sitter_profiles where user_id = sp.id)),
+      'hours', (select to_jsonb(h) from hours_claims h where h.booking_id = b.id),
       'sitter_guardians', (select coalesce(jsonb_agg(jsonb_build_object('first_name', gp.first_name,
                               'last_name', gpr.last_name, 'phone', gpr.phone, 'email', gpr.email)), '[]')
                            from guardian_links g join profiles gp on gp.id = g.guardian_id
@@ -1098,6 +1130,90 @@ begin
   end if;
   perform emit('guardian_declined', jsonb_build_object('request_id', p_request, 'minor_id', p_minor, 'by', auth.uid()));
 end $$;
+
+-- ---------------------------------------------------------------- uren en betalen
+
+create or replace function public.set_payment_details(p_iban text, p_pay_link text) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_iban text := upper(regexp_replace(coalesce(p_iban, ''), '\s', '', 'g'));
+begin
+  if auth.uid() is null then raise exception 'Log eerst in.'; end if;
+  if v_iban <> '' and v_iban !~ '^[A-Z]{2}[0-9]{2}[A-Z0-9]{8,30}$' then raise exception 'Dit lijkt geen geldig IBAN.'; end if;
+  if coalesce(p_pay_link, '') <> '' and p_pay_link !~ '^https://' then raise exception 'Een betaallink begint met https://'; end if;
+  update user_private set iban = v_iban, pay_link = coalesce(p_pay_link, '') where user_id = auth.uid();
+end $$;
+
+-- Wie mag namens welke kant iets doen? 'ouder' = de vragende ouder, 'oppas' = oppas of diens gekoppelde ouder.
+create or replace function public.booking_side(b bookings) returns text
+language sql stable security definer set search_path = public as $$
+  select case when b.parent_id = auth.uid() then 'ouder'
+              when b.sitter_id = auth.uid() or is_guardian_of(b.sitter_id) then 'oppas' end
+$$;
+
+create or replace function public.submit_hours(p_booking uuid, p_start time, p_end time, p_rate numeric, p_note text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare b bookings; o request_occurrences; v_side text; v_hours numeric; h hours_claims;
+begin
+  select * into b from bookings where id = p_booking;
+  if b.id is null then raise exception 'Afspraak niet gevonden.'; end if;
+  v_side := booking_side(b);
+  if v_side is null then raise exception 'Dit is niet jouw afspraak.'; end if;
+  if b.status not in ('bevestigd', 'afgerond') then raise exception 'Uren doorgeven kan alleen bij een bevestigde afspraak.'; end if;
+  select * into o from request_occurrences where id = b.occurrence_id;
+  if (o.date + (select start_time from requests where id = b.request_id)) at time zone 'Europe/Amsterdam' > now() then
+    raise exception 'Uren doorgeven kan zodra het oppassen begonnen is.';
+  end if;
+  select * into h from hours_claims where booking_id = p_booking;
+  if h.status = 'bevestigd' then raise exception 'De uren zijn al bevestigd.'; end if;
+  v_hours := round((extract(epoch from upper(slot_range(o.date, p_start, p_end)) - lower(slot_range(o.date, p_start, p_end))) / 3600)::numeric, 2);
+  if v_hours <= 0 or v_hours > 24 then raise exception 'Controleer de begin- en eindtijd.'; end if;
+  if p_rate is null or p_rate < 0 or p_rate >= 100 then raise exception 'Controleer het uurtarief.'; end if;
+  insert into hours_claims(booking_id, submitted_by, start_time, end_time, hours, rate, amount, note)
+    values (p_booking, auth.uid(), p_start, p_end, v_hours, p_rate, round(v_hours * p_rate, 2), coalesce(p_note, ''))
+    on conflict (booking_id) do update set submitted_by = excluded.submitted_by, start_time = excluded.start_time,
+      end_time = excluded.end_time, hours = excluded.hours, rate = excluded.rate, amount = excluded.amount,
+      note = excluded.note, status = 'ingediend', answered_by = null, answered_at = null, answer_note = '',
+      created_at = now()
+    returning * into h;
+  perform emit('hours_submitted', jsonb_build_object('booking_id', p_booking, 'by', auth.uid(), 'side', v_side));
+  return to_jsonb(h);
+end $$;
+
+create or replace function public.answer_hours(p_booking uuid, p_accept boolean, p_note text) returns void
+language plpgsql security definer set search_path = public as $$
+declare b bookings; h hours_claims; v_side text; v_sub_side text;
+begin
+  select * into b from bookings where id = p_booking;
+  select * into h from hours_claims where booking_id = p_booking;
+  if b.id is null or h.booking_id is null then raise exception 'Er zijn nog geen uren doorgegeven.'; end if;
+  v_side := booking_side(b);
+  if v_side is null then raise exception 'Dit is niet jouw afspraak.'; end if;
+  if h.status <> 'ingediend' then raise exception 'Deze uren zijn al beantwoord.'; end if;
+  v_sub_side := case when h.submitted_by = b.parent_id then 'ouder' else 'oppas' end;
+  if v_side = v_sub_side then raise exception 'De andere partij moet de uren bevestigen.'; end if;
+  update hours_claims set status = case when p_accept then 'bevestigd' else 'afgewezen' end,
+    answered_by = auth.uid(), answered_at = now(), answer_note = coalesce(p_note, '')
+    where booking_id = p_booking;
+  perform emit('hours_answered', jsonb_build_object('booking_id', p_booking, 'by', auth.uid(), 'accepted', p_accept));
+end $$;
+
+create or replace function public.mark_paid(p_booking uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare b bookings;
+begin
+  select * into b from bookings where id = p_booking;
+  if b.id is null or booking_side(b) is null then raise exception 'Dit is niet jouw afspraak.'; end if;
+  update hours_claims set paid_at = coalesce(paid_at, now()) where booking_id = p_booking and status = 'bevestigd';
+  if not found then raise exception 'Eerst moeten de uren bevestigd zijn.'; end if;
+end $$;
+
+create or replace function public.svc_hours_context(p_booking uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('booking', to_jsonb(b), 'hours', to_jsonb(h), 'date', o.date,
+    'names', (select coalesce(jsonb_object_agg(id, first_name), '{}') from profiles where id in (b.parent_id, b.sitter_id, h.submitted_by, h.answered_by)))
+  from bookings b join request_occurrences o on o.id = b.occurrence_id
+  left join hours_claims h on h.booking_id = b.id where b.id = p_booking
+$$;
 
 -- ---------------------------------------------------------------- meldingen / privacy
 
@@ -1242,6 +1358,53 @@ begin
     sms_enabled = p_sms_enabled, sms_monthly_limit_eur = greatest(0, p_limit), sms_cost_eur = greatest(0, p_cost);
 end $$;
 
+create or replace function public.admin_set_priority(p_minutes int) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform require_admin();
+  update app_settings set admin_priority_minutes = least(240, greatest(0, coalesce(p_minutes, 0)));
+end $$;
+
+-- Inzicht per oppas voor de beheerder (staat in de privacyverklaring).
+create or replace function public.admin_sitter_stats() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform require_admin();
+  return (select coalesce(jsonb_agg(x order by (x->>'confirmed')::int desc, x->>'first_name'), '[]') from (
+    select jsonb_build_object(
+      'id', p.id, 'first_name', p.first_name, 'age', member_age(p.id), 'status', p.status,
+      'street', (select name from streets where id = p.street_id),
+      'hourly_rate', sp.hourly_rate, 'vog', sp.vog_self_declared,
+      'asked', (select count(*) from request_matches m where m.sitter_id = p.id),
+      'said_yes', (select count(distinct request_id) from responses x where x.sitter_id = p.id and x.answer = 'interesse'),
+      'said_no', (select count(distinct request_id) from responses x where x.sitter_id = p.id and x.answer = 'afgewezen'),
+      'no_answer', (select count(*) from request_matches m where m.sitter_id = p.id
+                    and not exists (select 1 from responses x where x.request_id = m.request_id and x.sitter_id = p.id)),
+      'chosen', (select count(*) from bookings b where b.sitter_id = p.id),
+      'confirmed', (select count(*) from bookings b where b.sitter_id = p.id and b.status in ('bevestigd', 'afgerond')),
+      'done', (select count(*) from bookings b where b.sitter_id = p.id and b.status = 'afgerond'),
+      'cancelled_by_sitter', (select count(*) from bookings b where b.sitter_id = p.id and b.status = 'geannuleerd'
+                              and (b.cancelled_by = p.id or is_guardian_of_x(p.id, b.cancelled_by))),
+      'declined_proposals', (select count(*) from bookings b where b.sitter_id = p.id and b.status = 'geannuleerd'
+                             and b.confirmed_at is null and b.cancelled_by = p.id),
+      'median_response_min', (select round(percentile_cont(0.5) within group (order by extract(epoch from (x.created_at - m.notified_at)) / 60)::numeric)
+                              from (select request_id, min(created_at) created_at from responses where sitter_id = p.id group by request_id) x
+                              join request_matches m on m.request_id = x.request_id and m.sitter_id = p.id
+                              where m.notified_at is not null and x.created_at >= m.notified_at),
+      'feedback_yes', (select count(*) from private_feedback f where f.sitter_id = p.id and f.would_ask_again),
+      'feedback_no', (select count(*) from private_feedback f where f.sitter_id = p.id and not f.would_ask_again),
+      'reports', (select count(*) from reports r where r.target_user_id = p.id),
+      'last_booking', (select max(o.date) from bookings b join request_occurrences o on o.id = b.occurrence_id
+                       where b.sitter_id = p.id and b.status in ('bevestigd', 'afgerond'))) x
+    from profiles p left join sitter_profiles sp on sp.user_id = p.id
+    where p.is_sitter) t);
+end $$;
+
+create or replace function public.is_guardian_of_x(p_minor uuid, p_guardian uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from guardian_links where minor_id = p_minor and guardian_id = p_guardian)
+$$;
+
 create or replace function public.admin_handle_report(p_id uuid) returns void
 language plpgsql security definer set search_path = public as $$
 begin
@@ -1278,7 +1441,18 @@ language sql stable security definer set search_path = public as $$
       from profiles p
       join user_birthdate ub on ub.user_id = p.id
       left join sitter_profiles sp on sp.user_id = p.id
-      where p.is_sitter and p.status = 'active' and p.household_id <> r.household_id))
+      where p.is_sitter and p.status = 'active' and p.household_id <> r.household_id),
+    'priority_minutes', (select admin_priority_minutes from app_settings),
+    -- Oppassers die nog niet reageerden op een open, overlappend verzoek van de beheerder.
+    'held_sitters', case when exists (select 1 from profiles where id = r.parent_id and is_admin) then '[]'::jsonb
+      else (select coalesce(jsonb_agg(distinct m.sitter_id), '[]') from requests ra
+        join profiles pa on pa.id = ra.parent_id and pa.is_admin
+        join request_matches m on m.request_id = ra.id
+        where ra.id <> r.id and ra.status = 'open'
+          and not exists (select 1 from responses x where x.request_id = ra.id and x.sitter_id = m.sitter_id)
+          and exists (select 1 from request_occurrences oa, request_occurrences ox
+                      where oa.request_id = ra.id and oa.status = 'open' and ox.request_id = r.id and ox.status = 'open'
+                        and slot_range(oa.date, ra.start_time, ra.end_time) && slot_range(ox.date, r.start_time, r.end_time))) end)
   from requests r where r.id = p_request
 $$;
 
@@ -1436,11 +1610,13 @@ grant execute on function
   public.sitter_inbox(), public.respond(uuid, text, uuid[]), public.choose_sitter(uuid, uuid, uuid[]),
   public.confirm_bookings(uuid), public.decline_proposal(uuid), public.cancel_booking(uuid, text),
   public.my_bookings(), public.give_feedback(uuid, boolean, text), public.report(uuid, uuid, text),
-  public.guardian_set(uuid, boolean, time, time), public.guardian_overview(), public.guardian_decline(uuid, uuid), public.my_notifications(), public.export_my_data(),
+  public.guardian_set(uuid, boolean, time, time), public.guardian_overview(), public.guardian_decline(uuid, uuid),
+  public.set_payment_details(text, text), public.submit_hours(uuid, time, time, numeric, text), public.answer_hours(uuid, boolean, text), public.mark_paid(uuid), public.my_notifications(), public.export_my_data(),
   public.delete_my_account(),
   public.admin_overview(), public.admin_create_invite(text), public.admin_revoke_invite(uuid),
   public.admin_save_street(text, boolean), public.admin_set_status(uuid, text),
-  public.admin_update_settings(text, boolean, numeric, numeric), public.admin_handle_report(uuid)
+  public.admin_update_settings(text, boolean, numeric, numeric), public.admin_handle_report(uuid),
+  public.admin_sitter_stats(), public.admin_set_priority(int)
 to authenticated;
 
 -- De svc_-functies zijn alleen voor de server (service_role).

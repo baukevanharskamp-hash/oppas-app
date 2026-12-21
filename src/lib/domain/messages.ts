@@ -1,6 +1,9 @@
 // Teksten van meldingen. Kort, met een directe link en een link naar de instellingen.
 import { formatDate, formatSlot } from "./time";
 
+export const euro = (n: number, cents = true) =>
+  Number(n).toLocaleString("nl-NL", { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: 2 });
+
 export interface Message { kind: string; title: string; body: string; url: string }
 
 interface Req { id: string; start_date: string; start_time: string; end_time: string; kind: string; parent_first_name?: string; children_count?: number }
@@ -94,6 +97,32 @@ export const msg = {
     title: "Hoe ging het oppassen?",
     body: `Zou je ${sitter} nog eens vragen? Je antwoord is alleen zichtbaar voor de beheerder.`,
     url: `/afspraken`,
+  }),
+  urenDoorgeven: (parent: string): Message => ({
+    kind: "uren_doorgeven",
+    title: "Geef je oppasuren door",
+    body: `Hoe lang heb je opgepast bij ${parent}? Geef je uren door; ${parent} bevestigt ze en daarna stuur je met één tik je betaalverzoek.`,
+    url: `/afspraken?tab=geweest`,
+  }),
+  urenIngediend: (by: string, date: string, start: string, end: string, hours: number, amount: number): Message => ({
+    kind: "uren_ingediend",
+    title: "Kloppen deze oppasuren?",
+    body: `${by} geeft door: ${formatDate(date)} ${formatSlot(start, end)}, ${euro(hours, false)} uur = €${euro(amount)}. Bevestig het of geef aan dat het niet klopt.`,
+    url: `/afspraken?tab=geweest`,
+  }),
+  urenBevestigd: (by: string, amount: number, forSitter: boolean): Message => ({
+    kind: "uren_bevestigd",
+    title: "Oppasuren bevestigd",
+    body: forSitter
+      ? `${by} heeft je uren bevestigd: €${euro(amount)}. Stuur nu je betaalverzoek vanuit de app.`
+      : `De uren zijn bevestigd: €${euro(amount)}. Je krijgt een betaalverzoek van de oppas.`,
+    url: `/afspraken?tab=geweest`,
+  }),
+  urenAfgewezen: (by: string, note: string): Message => ({
+    kind: "uren_afgewezen",
+    title: "Oppasuren kloppen niet volgens de ander",
+    body: `${by} vindt dat de uren niet kloppen${note ? `: "${note}"` : ""}. Pas ze aan of overleg even.`,
+    url: `/afspraken?tab=geweest`,
   }),
   meldingBeheer: (): Message => ({
     kind: "melding_beheer",

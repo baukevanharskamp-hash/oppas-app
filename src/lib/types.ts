@@ -5,6 +5,7 @@ export interface Me {
   is_parent: boolean; is_sitter: boolean; is_admin: boolean; status: "pending" | "active" | "paused";
   photo_url: string | null; contact_channels: Channel[];
   last_name: string; phone: string; email: string; house_number: string; birthdate: string; age: number;
+  iban: string; pay_link: string;
   sitter: { experience_tags: string[]; experience_text: string; hourly_rate: number; vog_self_declared: boolean } | null;
   push_count: number;
   guardians: { guardian_id: string; first_name: string; approved: boolean; max_end_weekday: string; max_end_weekend: string }[];
@@ -27,7 +28,8 @@ export interface PublicSitter {
   experience_tags: string[]; experience_text: string; hourly_rate: number; vog_self_declared: boolean;
 }
 
-export interface Person { id: string; first_name: string; street: string; last_name?: string | null; phone?: string | null; email?: string | null; house_number?: string | null; age?: number }
+export interface Person { id: string; first_name: string; street: string; last_name?: string | null; phone?: string | null; email?: string | null; house_number?: string | null; age?: number;
+  iban?: string | null; pay_link?: string | null; hourly_rate?: number | null }
 
 export interface Booking {
   id: string; status: "voorgesteld" | "bevestigd" | "geannuleerd" | "afgerond"; request_id: string; occurrence_id: string;
@@ -35,6 +37,12 @@ export interface Booking {
   role: "ouder" | "oppas" | "meekijker"; has_feedback: boolean; parent: Person; sitter: Person;
   sitter_guardians: { first_name: string; last_name: string | null; phone: string | null; email: string | null }[];
   cancel_reason: string | null;
+  hours: HoursClaim | null;
+}
+
+export interface HoursClaim {
+  booking_id: string; submitted_by: string; start_time: string; end_time: string; hours: number; rate: number; amount: number;
+  note: string; status: "ingediend" | "bevestigd" | "afgewezen"; answered_by: string | null; answer_note: string; paid_at: string | null;
 }
 
 export interface NotificationRow {

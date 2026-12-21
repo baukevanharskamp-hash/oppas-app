@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ChildCard } from "@/components/Guardian";
+import { PaymentSettings } from "@/components/Hours";
 import { useApp, useRpc } from "@/components/AppProvider";
 import { Gate } from "@/components/Gate";
 import { Avatar, Modal, Page, Section } from "@/components/ui";
@@ -22,6 +23,7 @@ function Content() {
     <Page title="Profiel">
       <Details me={me} />
       {me.is_sitter && <SitterProfile me={me} />}
+      {me.is_sitter && <Section title="Betalen" id="betalen"><PaymentSettings me={me} /></Section>}
       <Notifications me={me} />
       {me.age < 18 && me.guardians.length > 0 && (
         <Section title="Gekoppelde ouder">

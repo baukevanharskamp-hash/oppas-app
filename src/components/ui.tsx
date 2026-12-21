@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import {
   CalendarDays, ChevronLeft, Clock3, Flag, Home, Mail, MessageCircle, MessageSquareText, Phone, Plus, UserRound, X,
 } from "lucide-react";
@@ -120,10 +121,10 @@ export function ContactButtons({ phone, email }: { phone?: string | null; email?
 }
 
 export function Modal({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
-  if (!open) return null;
-  return (
+  if (!open || typeof document === "undefined") return null;
+  return createPortal(
     <div className="animate-fade fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm sm:items-center" onClick={onClose}>
-      <div className="animate-sheet w-full max-w-md rounded-t-[32px] border border-line bg-card p-6 pb-[max(env(safe-area-inset-bottom),24px)] shadow-float sm:rounded-[32px]"
+      <div className="animate-sheet max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[32px] border border-line bg-card p-6 pb-[max(env(safe-area-inset-bottom),24px)] shadow-float sm:rounded-[32px]"
         onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={title}>
         <div className="mx-auto -mt-2 mb-4 h-1.5 w-10 rounded-full bg-ink/15 sm:hidden" />
         <div className="mb-4 flex items-center justify-between gap-3">
@@ -132,7 +133,8 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
