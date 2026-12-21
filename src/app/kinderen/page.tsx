@@ -35,7 +35,7 @@ function Kinderen() {
         </div>
       </div>
       {!data ? <div className="skeleton h-40" /> : data.length === 0 ? (
-        <Empty icon={<Eye size={22} />}>Je hebt nog geen kind gekoppeld. Maak bij Profiel een uitnodiging voor je kind (12–17).</Empty>
+        <Empty icon={<Eye size={22} />}>Je hebt nog geen kind gekoppeld. Maak bij Profiel een uitnodiging voor je kind (12 tot 18).</Empty>
       ) : data.map((c) => {
         const meChild = me.children.find((x) => x.minor_id === c.minor_id);
         const open = c.requests.filter((r) => !r.confirmed);

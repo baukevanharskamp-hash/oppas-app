@@ -166,31 +166,34 @@ const ART = {
 
 /* ---------- welke slides voor wie ---------- */
 
-export function tourSlides(me: Me): Slide[] {
+export function tourSlides(me: Me, mode?: "ouder" | "oppas"): Slide[] {
+  // Met twee rollen: alleen de slides van de modus waarin je zit.
+  const parent = me.is_parent && (!me.is_sitter || mode !== "oppas");
+  const sitter = me.is_sitter && (!me.is_parent || mode === "oppas");
   const wijk = `${me.settings.wijk} · alleen buren, op uitnodiging`;
   const minor = me.age < 18;
   const out: Slide[] = [{
     key: "welkom", title: `Welkom, ${me.first_name}!`, bg: "grad",
     text: "Dit is de oppas-app van je eigen buurt. In een paar slides laten we zien hoe het werkt.", art: ART.welkom(wijk),
   }];
-  if (me.is_parent) out.push(
+  if (parent) out.push(
     { key: "vragen", title: "Oppas vragen in drie tikken", bg: "grad", text: "Kies een dag, een tijdvak en het aantal kinderen. Wekelijks terugkerend kan ook, en bij spoed vinken we dat aan.", art: ART.vragen },
     { key: "matching", title: "Alleen wie echt kan, krijgt een seintje", bg: "bg-violet", text: "De app kijkt naar ieders rooster, leeftijd, tarief en eindtijden. Buren die niet passen, worden niet lastiggevallen.", art: ART.matching },
     { key: "kiezen", title: "Kies uit de reacties", bg: "bg-sun", text: "Je ziet wie kan, met ervaring en tarief. Jij kiest, de oppas bevestigt.", art: ART.kiezen },
     { key: "contact", title: "Pas na bevestigen: nummer en adres", bg: "bg-mint", text: "Dan kun je direct bellen of appen. Tot die tijd blijven telefoon, achternaam en huisnummer privé.", art: ART.contact },
     { key: "betalen", title: "Uren bevestigen, zelf betalen", bg: "grad", text: "Na afloop zien jullie allebei dezelfde uren en hetzelfde bedrag. Betalen doe je rechtstreeks aan de oppas.", art: ART.betalen },
   );
-  if (me.is_sitter) out.push(
+  if (sitter) out.push(
     { key: "rooster", title: minor ? "Vul in wanneer je kunt" : "Jouw rooster, jouw regels", bg: "bg-violet", text: "Tik de blokken aan waarop je meestal kunt. Je krijgt alleen verzoeken die daarin passen.", art: ART.rooster },
     { key: "melding", title: "Een seintje als je nodig bent", bg: "grad", text: "Zoekt een buur een oppas die bij jou past? Dan krijg je een melding. Geen zin of geen tijd? Gewoon nee zeggen mag.", art: ART.melding },
     { key: "jazeggen", title: "Ja zeggen, gekozen worden, bevestigen", bg: "bg-sun", text: "Zeg je ja, dan kan de ouder jou kiezen. Bevestig je daarna, dan staat de afspraak vast.", art: ART.jazeggen },
     { key: "uren", title: "Uren doorgeven en betaald worden", bg: "bg-mint", text: "Na het oppassen geef je je uren door. Is de ouder akkoord, dan stuur je met één tik een betaalverzoek.", art: ART.uren },
   );
-  if (minor) out.push({ key: "tiener", title: "Je ouder kijkt mee", bg: "bg-violet", text: "Je ouder keurt je account goed, kiest hoe laat je thuis moet zijn en krijgt een kopie van je berichten. Zo is het voor iedereen veilig.", art: ART.tiener });
-  if (me.children.length) out.push({ key: "meekijken", title: "Jij houdt het overzicht", bg: "bg-violet", text: `Je krijgt een kopie van elk bericht aan ${me.children.map((c) => c.first_name).join(" en ")}, ziet elk verzoek en kunt afzeggen of annuleren.`, art: ART.meekijken });
+  if (minor && (me.age < 16 || me.guardians.length > 0)) out.push({ key: "tiener", title: "Je ouder kijkt mee", bg: "bg-violet", text: "Je ouder keurt je account goed, kiest hoe laat je thuis moet zijn en krijgt een kopie van je berichten. Zo is het voor iedereen veilig.", art: ART.tiener });
+  if (me.children.length && !sitter) out.push({ key: "meekijken", title: "Jij houdt het overzicht", bg: "bg-violet", text: `Je krijgt een kopie van elk bericht aan ${me.children.map((c) => c.first_name).join(" en ")}, ziet elk verzoek en kunt afzeggen of annuleren.`, art: ART.meekijken });
   out.push(
     { key: "push", title: "Zet meldingen aan", bg: "grad", text: "Dan mis je niks. Op iPhone werkt dat als je de app eerst op je beginscherm zet. Na 22:30 sturen we alleen iets bij spoed.", art: ART.push },
-    { key: "privacy", title: "Van en voor de buurt", bg: "grad-night", text: "Besloten, zonder reclame of trackers. Voor elke geslaagde oppasbeurt vraagt de app één euro, zodat hij kan blijven draaien. Klopt er iets niet? Gebruik de meldknop.", art: ART.privacy },
+    { key: "privacy", title: "Van en voor de buurt", bg: "grad-night", text: "Besloten, zonder reclame of trackers." + (parent ? " Voor elke geslaagde oppasbeurt vraagt de app één euro, zodat hij kan blijven draaien." : "") + " Klopt er iets niet? Gebruik de meldknop.", art: ART.privacy },
   );
   return out;
 }
@@ -201,7 +204,7 @@ const seenKey = (uid: string) => `oppas-tour-${uid}`;
 
 /** Toont de rondleiding de eerste keer automatisch; met `open` handmatig opnieuw. */
 export function Tour({ open, onClose }: { open?: boolean; onClose?: () => void }) {
-  const { me, uid } = useApp();
+  const { me, uid, mode } = useApp();
   const path = usePathname();
   const [auto, setAuto] = useState(false);
   useEffect(() => {
@@ -211,7 +214,7 @@ export function Tour({ open, onClose }: { open?: boolean; onClose?: () => void }
   const show = open || auto;
   if (!show || !me) return null;
   const close = () => { try { if (uid) localStorage.setItem(seenKey(uid), "1"); } catch { /* */ } setAuto(false); onClose?.(); };
-  return <TourSlides slides={tourSlides(me)} onClose={close} />;
+  return <TourSlides slides={tourSlides(me, mode)} onClose={close} />;
 }
 
 function TourSlides({ slides, onClose }: { slides: Slide[]; onClose: () => void }) {

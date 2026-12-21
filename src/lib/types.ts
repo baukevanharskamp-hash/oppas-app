@@ -6,7 +6,7 @@ export interface Me {
   photo_url: string | null; contact_channels: Channel[];
   last_name: string; phone: string; email: string; house_number: string; postcode?: string; birthdate: string; age: number;
   iban: string; pay_link: string;
-  sitter: { experience_tags: string[]; experience_text: string; hourly_rate: number; vog_self_declared: boolean } | null;
+  sitter: { experience_tags: string[]; experience_text: string; hourly_rate: number } | null;
   push_count: number;
   guardians: { guardian_id: string; first_name: string; approved: boolean; max_end_weekday: string; max_end_weekend: string }[];
   children: { minor_id: string; first_name: string; status: string; approved: boolean; age: number; max_end_weekday: string; max_end_weekend: string }[];
@@ -25,7 +25,7 @@ export interface Occurrence { id: string; request_id: string; date: string; stat
 
 export interface PublicSitter {
   id: string; first_name: string; street: string; photo_url: string | null; age: number; is_minor: boolean;
-  experience_tags: string[]; experience_text: string; hourly_rate: number; vog_self_declared: boolean;
+  experience_tags: string[]; experience_text: string; hourly_rate: number;
 }
 
 export interface Person { id: string; first_name: string; photo_url?: string | null; street: string; last_name?: string | null; phone?: string | null; email?: string | null; house_number?: string | null; age?: number;

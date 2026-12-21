@@ -19,7 +19,7 @@ function View() {
     <Page title={data.first_name} back="/">
       <div className="card"><SitterSummary s={data} /></div>
       {data.experience_text && <div className="card whitespace-pre-line text-sm">{data.experience_text}</div>}
-      <p className="px-1 text-sm text-ink-soft">Achternaam, telefoon en e-mail zie je pas na een bevestigde afspraak.{data.vog_self_declared ? " De VOG is door de oppas zelf opgegeven en niet gecontroleerd." : ""}</p>
+      <p className="px-1 text-sm text-ink-soft">Achternaam, telefoon en e-mail zie je pas na een bevestigde afspraak.</p>
       <div className="text-center"><ReportButton targetId={data.id} label="Profiel melden bij de beheerder" /></div>
     </Page>
   );

@@ -93,14 +93,14 @@ insert into public.guardian_links (minor_id, guardian_id, approved_at, max_end_w
   ('00000000-0000-4000-8000-000000000d01', '00000000-0000-4000-8000-000000000c04', now(), '21:30', '23:30'),
   ('00000000-0000-4000-8000-000000000d02', '00000000-0000-4000-8000-000000000c05', null, '21:00', '23:00');
 
-insert into public.sitter_profiles (user_id, experience_tags, experience_text, hourly_rate, vog_self_declared) values
-  ('00000000-0000-4000-8000-000000000c03', '{peuters,schoolkinderen}', 'Moeder van twee, pas graag af en toe op bij buren.', 8, true),
-  ('00000000-0000-4000-8000-000000000d01', '{schoolkinderen,huiswerk}', 'Ik pas al een jaar op mijn neefje van 6. Heb een cursus Kinder-EHBO gedaan.', 6, false),
-  ('00000000-0000-4000-8000-000000000d02', '{schoolkinderen,sport}', 'Ik voetbal veel en vind het leuk om met kinderen buiten te spelen.', 6, false),
-  ('00000000-0000-4000-8000-000000000d03', '{babys,peuters,schoolkinderen}', 'Pedagogiekstudent, werk ook bij de BSO.', 11, true),
-  ('00000000-0000-4000-8000-000000000d04', '{schoolkinderen,huiswerk}', 'Vader van een tiener. Kan goed helpen met rekenen.', 10, true),
-  ('00000000-0000-4000-8000-000000000d05', '{babys,peuters}', 'Oma van vier kleinkinderen. Overdag en vroege avond.', 7, true),
-  ('00000000-0000-4000-8000-000000000d06', '{schoolkinderen,sport}', 'Student, vaak thuis in de avond om te studeren.', 9, false);
+insert into public.sitter_profiles (user_id, experience_tags, experience_text, hourly_rate) values
+  ('00000000-0000-4000-8000-000000000c03', '{peuters,schoolkinderen}', 'Moeder van twee, pas graag af en toe op bij buren.', 8),
+  ('00000000-0000-4000-8000-000000000d01', '{schoolkinderen,huiswerk}', 'Ik pas al een jaar op mijn neefje van 6. Heb een cursus Kinder-EHBO gedaan.', 6),
+  ('00000000-0000-4000-8000-000000000d02', '{schoolkinderen,sport}', 'Ik voetbal veel en vind het leuk om met kinderen buiten te spelen.', 6),
+  ('00000000-0000-4000-8000-000000000d03', '{babys,peuters,schoolkinderen}', 'Pedagogiekstudent, werk ook bij de BSO.', 11),
+  ('00000000-0000-4000-8000-000000000d04', '{schoolkinderen,huiswerk}', 'Vader van een tiener. Kan goed helpen met rekenen.', 10),
+  ('00000000-0000-4000-8000-000000000d05', '{babys,peuters}', 'Oma van vier kleinkinderen. Overdag en vroege avond.', 7),
+  ('00000000-0000-4000-8000-000000000d06', '{schoolkinderen,sport}', 'Student, vaak thuis in de avond om te studeren.', 9);
 
 -- Weekrooster (1 = maandag ... 7 = zondag)
 insert into public.availability_rules (user_id, weekday, start_time, end_time, kind)

@@ -119,8 +119,7 @@ create table public.sitter_profiles (
   user_id uuid primary key references public.profiles(id) on delete cascade,
   experience_tags text[] not null default '{}',
   experience_text text not null default '',
-  hourly_rate numeric(5,2) not null default 0 check (hourly_rate >= 0 and hourly_rate < 100),
-  vog_self_declared boolean not null default false
+  hourly_rate numeric(5,2) not null default 0 check (hourly_rate >= 0 and hourly_rate < 100)
 );
 
 create table public.availability_rules (
@@ -592,11 +591,13 @@ begin
   end if;
   v_age := extract(year from age(current_date, p_birthdate))::int;
   if v_age < 12 then raise exception 'Je moet minstens 12 jaar zijn.'; end if;
+  -- 12–15: alleen via een uitnodiging van een ouder/verzorger, die het account goedkeurt.
+  -- 16–17: maken en beheren hun account zelf. Een ouder koppelen mag, maar hoeft niet. Oppas vragen kan vanaf 18.
+  if v_age < 16 and (not v.for_minor or v.guardian_id is null) then
+    raise exception 'Tieners van 12 tot 16 melden zich aan via een uitnodiging van hun ouder/verzorger.';
+  end if;
+  if v_age < 16 then v_status := 'pending'; end if;
   if v_age < 18 then
-    if not v.for_minor or v.guardian_id is null then
-      raise exception 'Tieners (12–17) melden zich aan via een uitnodiging van hun ouder/verzorger.';
-    end if;
-    v_status := 'pending';
     p_is_parent := false;
     p_is_sitter := true;
   end if;
@@ -616,9 +617,12 @@ begin
     values (v_uid, trim(coalesce(p_house_number, '')), norm_postcode(p_postcode));
   insert into user_birthdate(user_id, birthdate) values (v_uid, p_birthdate);
   if p_is_sitter then insert into sitter_profiles(user_id) values (v_uid); end if;
-  if v_age < 18 then
+  if v_age < 16 then
     insert into guardian_links(minor_id, guardian_id) values (v_uid, v.guardian_id);
     perform emit('minor_registered', jsonb_build_object('minor_id', v_uid, 'guardian_id', v.guardian_id));
+  elsif v_age < 18 and v.for_minor and v.guardian_id is not null then
+    -- 16 of 17 via de uitnodiging van een ouder: gekoppeld (meekijken), maar zonder goedkeuring vooraf.
+    insert into guardian_links(minor_id, guardian_id, approved_at) values (v_uid, v.guardian_id, now());
   end if;
   update invites set used_at = now(), used_by = v_uid where id = v.id;
   return jsonb_build_object('id', v_uid, 'status', v_status);
@@ -703,18 +707,16 @@ begin
 end $$;
 
 create or replace function public.save_sitter_profile(
-  p_tags text[], p_text text, p_rate numeric, p_vog boolean
+  p_tags text[], p_text text, p_rate numeric
 ) returns void
 language plpgsql security definer set search_path = public as $$
 declare v_uid uuid := auth.uid();
 begin
   if v_uid is null then raise exception 'Log eerst in.'; end if;
-  insert into sitter_profiles(user_id, experience_tags, experience_text, hourly_rate, vog_self_declared)
-    values (v_uid, coalesce(p_tags, '{}'), coalesce(p_text, ''), coalesce(p_rate, 0),
-            coalesce(p_vog, false) and coalesce(member_age(v_uid), 0) >= 18)
+  insert into sitter_profiles(user_id, experience_tags, experience_text, hourly_rate)
+    values (v_uid, coalesce(p_tags, '{}'), coalesce(p_text, ''), coalesce(p_rate, 0))
   on conflict (user_id) do update set experience_tags = excluded.experience_tags,
-    experience_text = excluded.experience_text, hourly_rate = excluded.hourly_rate,
-    vog_self_declared = excluded.vog_self_declared;
+    experience_text = excluded.experience_text, hourly_rate = excluded.hourly_rate;
 end $$;
 
 create or replace function public.set_contact_channels(p_channels text[]) returns void
@@ -907,7 +909,7 @@ language sql stable security invoker set search_path = public as $$
     'id', p.id, 'first_name', p.first_name, 'street', s.name, 'photo_url', face(p.id),
     'age', member_age(p.id), 'is_minor', member_age(p.id) < 18,
     'experience_tags', to_jsonb(sp.experience_tags), 'experience_text', sp.experience_text,
-    'hourly_rate', sp.hourly_rate, 'vog_self_declared', sp.vog_self_declared)
+    'hourly_rate', sp.hourly_rate)
   from profiles p join streets s on s.id = p.street_id
   left join sitter_profiles sp on sp.user_id = p.id
   where p.id = p_user
@@ -1564,7 +1566,7 @@ begin
     update profiles set status = 'paused' where id = p_user;
   elsif p_status = 'active' then
     update profiles set status = case
-        when member_age(p_user) < 18 and not exists (
+        when member_age(p_user) < 16 and not exists (
           select 1 from guardian_links where minor_id = p_user and approved_at is not null) then 'pending'
         else 'active' end
       where id = p_user;
@@ -1598,7 +1600,7 @@ begin
     select jsonb_build_object(
       'id', p.id, 'first_name', p.first_name, 'photo_url', face(p.id), 'age', member_age(p.id), 'status', p.status,
       'street', (select name from streets where id = p.street_id),
-      'hourly_rate', sp.hourly_rate, 'vog', sp.vog_self_declared,
+      'hourly_rate', sp.hourly_rate,
       'asked', (select count(*) from request_matches m where m.sitter_id = p.id),
       'said_yes', (select count(distinct request_id) from responses x where x.sitter_id = p.id and x.answer = 'interesse'),
       'said_no', (select count(distinct request_id) from responses x where x.sitter_id = p.id and x.answer = 'afgewezen'),
@@ -1825,7 +1827,7 @@ grant execute on function
   public.accept_invite(text, text, text, date, text, text, uuid, text, boolean, boolean, text, text),
   public.create_household_invite(text, boolean),
   public.get_me(), public.list_streets(), public.update_profile(text, text, text, text, uuid, text, boolean, boolean, text, text, text), public.check_postcode(text), public.set_photo(text),
-  public.save_sitter_profile(text[], text, numeric, boolean), public.set_contact_channels(text[]),
+  public.save_sitter_profile(text[], text, numeric), public.set_contact_channels(text[]),
   public.save_push_subscription(text, text, text), public.delete_push_subscription(text),
   public.get_availability(uuid), public.set_availability(text, jsonb),
   public.add_exception(date, date, text), public.delete_exception(uuid),

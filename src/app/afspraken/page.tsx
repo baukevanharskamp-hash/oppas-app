@@ -17,10 +17,13 @@ function List() {
   const { data } = useRpc<Booking[]>("my_bookings");
   const params = useSearchParams();
   const [tab, setTab] = useState<"komend" | "geweest">(params.get("tab") === "geweest" ? "geweest" : "komend");
+  const { mode, dual } = useApp();
   const today = todayLocal();
   if (!data) return <Spinner />;
-  const upcoming = data.filter((b) => b.date >= today && b.status !== "afgerond");
-  const past = data.filter((b) => !(b.date >= today && b.status !== "afgerond")).reverse();
+  // Met twee rollen: in oppas-modus je oppasafspraken, in ouder-modus de rest (eigen verzoeken en meekijken).
+  const mine = dual ? data.filter((b) => (mode === "oppas") === (b.role === "oppas")) : data;
+  const upcoming = mine.filter((b) => b.date >= today && b.status !== "afgerond");
+  const past = mine.filter((b) => !(b.date >= today && b.status !== "afgerond")).reverse();
   const list = tab === "komend" ? upcoming : past;
   return (
     <Page title="Afspraken" wide>

@@ -95,7 +95,7 @@ export default function InvitePage() {
       {step === "rol" && (
         <div className="space-y-3">
           <p className="text-ink-soft">Je bent uitgenodigd voor de oppas-app van de {inv.wijk}{inv.label ? ` (${inv.label})` : ""}.
-            {inv.for_minor && ` ${inv.guardian_first_name ?? "Je ouder"} heeft je uitgenodigd om op te passen. ${inv.guardian_first_name ?? "Je ouder"} keurt je account goed voordat buren je zien.`}</p>
+            {inv.for_minor && ` ${inv.guardian_first_name ?? "Je ouder"} heeft je uitgenodigd om op te passen. ${inv.guardian_first_name ?? "Je ouder"} kijkt mee. Ben je jonger dan 16, dan keurt ${inv.guardian_first_name ?? "je ouder"} je account eerst goed.`}</p>
           {!inv.for_minor && (
             <>
               {[["Ik zoek een oppas", { parent: true, sitter: false }], ["Ik wil oppassen", { parent: false, sitter: true }], ["Allebei", { parent: true, sitter: true }]].map(([label, v]) => {
@@ -104,7 +104,7 @@ export default function InvitePage() {
                 return <button key={label as string} className={`card w-full text-left text-lg font-semibold ${on ? "ring-2 ring-coral" : ""}`} onClick={() => setRole(val)}>{label as string}</button>;
               })}
               <p className="text-sm text-ink-soft">Oppas vragen kan als je in de wijk woont. Oppassen mag ook als je erbuiten woont.</p>
-              <p className="text-sm text-ink-soft">Ben je 12–17 en wil je oppassen? Vraag je ouder/verzorger om een uitnodiging voor jou te maken in de app.</p>
+              <p className="text-sm text-ink-soft">Ben je 12 tot 16 en wil je oppassen? Vraag je ouder/verzorger om een uitnodiging voor jou te maken in de app. Vanaf 16 kun je deze uitnodiging zelf gebruiken.</p>
             </>
           )}
           <button className="btn-primary w-full" onClick={() => setStep("profiel")}>Verder</button>
@@ -127,7 +127,7 @@ export default function InvitePage() {
           </div>
           <p className="text-xs text-ink-soft">🔒 Privé. Pas na een bevestigde afspraak zien jij en de ander elkaars naam, telefoon en e-mail; de oppas krijgt dan het huisnummer.</p>
           {age != null && age < 12 && <p className="text-sm text-red-700">Je moet minstens 12 jaar zijn.</p>}
-          {age != null && age >= 12 && age < 18 && !inv.for_minor && <p className="text-sm text-red-700">Tieners melden zich aan via een uitnodiging van hun ouder/verzorger.</p>}
+          {age != null && age >= 12 && age < 16 && !inv.for_minor && <p className="text-sm text-red-700">Ben je jonger dan 16? Dan meld je je aan via een uitnodiging van je ouder/verzorger.</p>}
           <label className="flex items-start gap-2 text-sm"><input type="checkbox" required className="mt-0.5 h-5 w-5 accent-coral" id="akkoord" />
             <span>Ik ga akkoord met de <Link href="/huisregels" className="underline" target="_blank">huisregels</Link> en de <Link href="/privacy" className="underline" target="_blank">privacyverklaring</Link>.</span></label>
           <button className="btn-primary w-full" disabled={busy || !f.first || !f.birth || !face || !addressComplete(addr) || (role.parent && addr.in_area === false)}

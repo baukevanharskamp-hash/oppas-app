@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useApp, useRpc } from "@/components/AppProvider";
 import { Gate } from "@/components/Gate";
 import { Avatar, Empty, Modal, Page, Section, Spinner } from "@/components/ui";
-import { Clock3, Flag, ShieldCheck, ThumbsDown, ThumbsUp, X, Zap } from "lucide-react";
+import { Clock3, Flag, ThumbsDown, ThumbsUp, X, Zap } from "lucide-react";
 import { showPostcode } from "@/lib/address";
 import { DEMO } from "@/lib/config";
 
@@ -95,7 +95,7 @@ function Members({ d }: { d: Overview }) {
   const { backend, act, me } = useApp();
   return (
     <Section title={`Leden (${d.members.length})`}>
-      <p className="px-1 text-xs text-ink-soft">Als beheerder zie je geen telefoonnummers, e-mail of huisnummers. Tieners worden goedgekeurd door hun eigen ouder.</p>
+      <p className="px-1 text-xs text-ink-soft">Als beheerder zie je geen telefoonnummers, e-mail of huisnummers. Tieners onder de 16 worden goedgekeurd door hun eigen ouder.</p>
       {d.members.map((m) => (
         <div key={m.id} className="card flex items-center justify-between gap-2 text-sm">
           <span><strong>{m.first_name}</strong> ({m.age}) · {m.street}
@@ -229,7 +229,7 @@ function DemoTools() {
 }
 
 interface Stat {
-  id: string; first_name: string; photo_url?: string | null; age: number; status: string; street: string; hourly_rate: number | null; vog: boolean;
+  id: string; first_name: string; photo_url?: string | null; age: number; status: string; street: string; hourly_rate: number | null;
   asked: number; said_yes: number; said_no: number; no_answer: number; chosen: number; confirmed: number; done: number;
   cancelled_by_sitter: number; declined_proposals: number; median_response_min: number | null;
   feedback_yes: number; feedback_no: number; reports: number; last_booking: string | null;
@@ -264,7 +264,7 @@ function SitterStats({ d }: { d: Overview }) {
             <span className="w-5 text-center text-sm font-extrabold text-ink-soft">{i + 1}</span>
             <Avatar name={s.first_name} url={s.photo_url} />
             <div className="min-w-0 flex-1">
-              <p className="font-bold">{s.first_name} <span className="font-semibold text-ink-soft">· {s.age}</span>{s.vog && <ShieldCheck size={14} className="ml-1 inline text-mint" />}</p>
+              <p className="font-bold">{s.first_name} <span className="font-semibold text-ink-soft">· {s.age}</span></p>
               <p className="text-sm text-ink-soft">{s.street}{s.hourly_rate != null ? ` · €${Number(s.hourly_rate).toFixed(2).replace(".", ",")}/u` : ""}{s.last_booking ? ` · laatst ${s.last_booking.slice(5).split("-").reverse().join("-")}` : ""}</p>
             </div>
             {s.status === "pending" && <span className="badge bg-sun/25 text-amber-700">wacht</span>}

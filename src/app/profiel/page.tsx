@@ -21,22 +21,24 @@ export default function Profiel() {
 }
 
 function Content() {
-  const { me } = useApp();
+  const { me, mode } = useApp();
   if (!me) return null;
+  // Wie beide rollen heeft, ziet alleen de onderdelen van de modus waarin hij nu zit.
+  const asSitter = me.is_sitter && mode === "oppas", asParent = mode === "ouder";
   return (
     <Page title="Profiel">
       <ModeSwitch />
       <Details me={me} />
       <TourButton />
-      {me.is_sitter && <SitterProfile me={me} />}
-      {me.is_sitter && <Section title="Betalen" id="betalen"><PaymentSettings me={me} /></Section>}
+      {asSitter && <SitterProfile me={me} />}
+      {asSitter && <Section title="Betalen" id="betalen"><PaymentSettings me={me} /></Section>}
       <Notifications me={me} />
       {me.age < 18 && me.guardians.length > 0 && (
         <Section title="Gekoppelde ouder">
           {me.guardians.map((g) => <div key={g.guardian_id} className="card text-sm"><strong>{g.first_name}</strong> {g.approved ? "heeft je account goedgekeurd" : "moet je account nog goedkeuren"}. Je ouder krijgt een kopie van elke uitnodiging en bevestiging, en kan afspraken annuleren.</div>)}
         </Section>
       )}
-      {me.age >= 18 && <Children me={me} />}
+      {me.age >= 18 && asParent && <Children me={me} />}
       <Privacy />
       {me.age >= 18 && <Section title="Over deze app"><DonateSection /></Section>}
     </Page>
@@ -95,11 +97,10 @@ function Details({ me }: { me: Me }) {
 
 function SitterProfile({ me }: { me: Me }) {
   const { backend, act } = useApp();
-  const s = me.sitter ?? { experience_tags: [], experience_text: "", hourly_rate: 0, vog_self_declared: false };
+  const s = me.sitter ?? { experience_tags: [], experience_text: "", hourly_rate: 0 };
   const [tags, setTags] = useState<string[]>(s.experience_tags);
   const [text, setText] = useState(s.experience_text);
   const [rate, setRate] = useState(String(s.hourly_rate || ""));
-  const [vog, setVog] = useState(s.vog_self_declared);
   return (
     <Section title="Als oppas">
       <div className="card space-y-3">
@@ -109,10 +110,8 @@ function SitterProfile({ me }: { me: Me }) {
           ))}</div></div>
         <label className="block"><span className="label">Over jou</span><textarea className="input min-h-24 py-2" value={text} onChange={(e) => setText(e.target.value)} placeholder="Ervaring, wat je leuk vindt, cursussen…" /></label>
         <label className="block"><span className="label">Uurtarief (€)</span><input className="input" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} /></label>
-        {me.age >= 18 && <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 h-5 w-5 accent-coral" checked={vog} onChange={(e) => setVog(e.target.checked)} />
-          Ik heb een geldige VOG (Verklaring Omtrent het Gedrag). Dit is je eigen opgave; de app controleert het niet.</label>}
         <p className="text-xs text-ink-soft">Anderen zien: voornaam, leeftijd, straat, ervaring en tarief{me.age < 18 ? ". Geen achternaam." : "."}</p>
-        <button className="btn-ink w-full" onClick={() => act(() => backend.call("save_sitter_profile", { p_tags: tags, p_text: text, p_rate: Number(rate.replace(",", ".")) || 0, p_vog: vog }), "Opgeslagen.")}>Opslaan</button>
+        <button className="btn-ink w-full" onClick={() => act(() => backend.call("save_sitter_profile", { p_tags: tags, p_text: text, p_rate: Number(rate.replace(",", ".")) || 0 }), "Opgeslagen.")}>Opslaan</button>
       </div>
     </Section>
   );
@@ -168,7 +167,7 @@ function Children({ me }: { me: Me }) {
       {me.children.map((c) => <ChildCard key={c.minor_id} c={c} />)}
       {me.children.length > 0 && <Link href="/kinderen" className="btn-ghost w-full">Meekijken: verzoeken en afspraken van je kind</Link>}
       <div className="card space-y-2">
-        <p className="text-sm text-ink-soft">Wil je kind (12–17) oppassen via de app? Maak een uitnodiging. Jij keurt het account goed en stelt de eindtijden in. Ook voor je partner kun je een uitnodiging maken.</p>
+        <p className="text-sm text-ink-soft">Wil je kind oppassen via de app? Maak een uitnodiging. Is je kind 12 tot 16, dan keur jij het account goed en stel je de eindtijden in. Vanaf 16 beheert je kind het account zelf; via jouw uitnodiging kun je wel meekijken. Ook voor je partner kun je een uitnodiging maken.</p>
         <div className="grid grid-cols-2 gap-2">
           <button className="btn-ghost text-sm" onClick={() => makeInvite(true, "Kind")}>Uitnodiging voor mijn kind</button>
           <button className="btn-ghost text-sm" onClick={() => makeInvite(false, "Huisgenoot")}>Uitnodiging voor huisgenoot</button>

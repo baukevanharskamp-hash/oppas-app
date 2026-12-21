@@ -264,6 +264,30 @@ describe("onboarding en account", () => {
     })).rejects.toThrow(/ouder\/verzorger/);
   });
 
+  test("vanaf 16 zelf aanmelden en beheren; via een uitnodiging van een ouder meekijken zonder goedkeuring", async () => {
+    const inv = await ctx.as<Row>(null, "check_invite", { p_token: "demo-uitnodiging" });
+    const u = "00000000-0000-4000-8000-0000000000ad";
+    await ctx.db.query("insert into auth.users(id) values ($1)", [u]);
+    const res = await ctx.as<Row>(u, "accept_invite", {
+      p_token: "demo-uitnodiging", p_first_name: "Mila", p_last_name: "Zestien", p_birthdate: addDays(todayLocal(), -16 * 366),
+      p_phone: "", p_email: "", p_street_id: inv.streets[0].id, p_house_number: "", p_is_parent: true, p_is_sitter: true,
+    });
+    expect(res.status).toBe("active");
+    const me = await ctx.as<Row>(u, "get_me");
+    expect([me.is_parent, me.is_sitter, me.guardians.length]).toEqual([false, true, 0]); // oppas vragen pas vanaf 18
+
+    const kidInv = await ctx.as<Row>(ID.joost, "create_household_invite", { p_label: "Sem", p_for_minor: true });
+    const kid = "00000000-0000-4000-8000-0000000000ae";
+    await ctx.db.query("insert into auth.users(id) values ($1)", [kid]);
+    const r2 = await ctx.as<Row>(kid, "accept_invite", {
+      p_token: kidInv.token, p_first_name: "Sem", p_last_name: "", p_birthdate: addDays(todayLocal(), -17 * 366),
+      p_phone: "", p_email: "", p_street_id: inv.streets[0].id, p_house_number: "", p_is_parent: false, p_is_sitter: true,
+    });
+    expect(r2.status).toBe("active");
+    const sem = await ctx.as<Row>(kid, "get_me");
+    expect(sem.guardians.map((g: Row) => [g.first_name, g.approved])).toEqual([["Joost", true]]);
+  });
+
   test("gegevens exporteren en account verwijderen", async () => {
     const exp = await ctx.as<Row>(ID.noor, "export_my_data");
     expect(exp.profiel.first_name).toBe("Noor");

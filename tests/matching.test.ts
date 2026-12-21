@@ -122,6 +122,13 @@ describe("leeftijd en tieners", () => {
     expect(endsWithinLimit("20:00", "00:30", "23:30")).toBe(false);
     expect(endsWithinLimit("19:00", "23:00", "23:00")).toBe(true);
   });
+  test("16 of 17 zonder gekoppelde ouder: geen goedkeuring of eindtijd nodig", () => {
+    const zestien = teen({ birthdate: "2009-06-01", guardian_approved: false, max_end_weekday: null, max_end_weekend: null } as Partial<Candidate>);
+    expect(ev(zestien, req({ end_time: "23:30" }), MA).ok).toBe(true);
+  });
+  test("16 of 17 met gekoppelde ouder: diens eindtijden gelden wel", () => {
+    expect(ev(teen({ birthdate: "2009-06-01" }), req({ end_time: "22:00" }), MA).reasons).toContain("eindtijd later dan toegestaan");
+  });
   test("volwassene heeft geen eindtijd-grens", () => {
     expect(ev(sitter(), req({ end_time: "23:30" })).ok).toBe(true);
   });

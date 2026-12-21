@@ -13,8 +13,8 @@ export const bunqLink = (name: string, amount: number, desc: string) =>
   `https://bunq.me/${encodeURIComponent(name)}/${amount.toFixed(2)}/${encodeURIComponent(desc)}`;
 
 export function FeeCards() {
-  const { me } = useApp();
-  const fees = useRpc<MyFees>(me?.is_parent ? "my_fees" : null);
+  const { me, mode } = useApp();
+  const fees = useRpc<MyFees>(me?.is_parent && mode === "ouder" ? "my_fees" : null);
   if (!fees.data) return null;
   return <DonationCard f={fees.data} />;
 }

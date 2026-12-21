@@ -137,11 +137,14 @@ export function evaluateOccurrence(c: Candidate, req: MatchRequest, occ: Occurre
   const age = ageOn(c.birthdate, occ.date);
   if (age < req.min_sitter_age) reasons.push("te jong voor dit verzoek");
 
-  // 7. Minderjarig: goedgekeurd door ouder en binnen de maximale eindtijd.
-  if (age < 18) {
+  // 7. Jonger dan 16: goedgekeurd door ouder en binnen de maximale eindtijd.
+  //    16 en 17 beheren hun account zelf; is er toch een ouder gekoppeld, dan gelden diens eindtijden.
+  const max = isWeekendEvening(occ.date) ? c.max_end_weekend : c.max_end_weekday;
+  if (age < 16) {
     if (!c.guardian_approved) reasons.push("wacht op goedkeuring ouder");
-    const max = isWeekendEvening(occ.date) ? c.max_end_weekend : c.max_end_weekday;
     if (!max || !endsWithinLimit(req.start_time, req.end_time, max)) reasons.push("eindtijd later dan toegestaan");
+  } else if (age < 18 && max && !endsWithinLimit(req.start_time, req.end_time, max)) {
+    reasons.push("eindtijd later dan toegestaan");
   }
 
   return { ok: reasons.length === 0, overBudget, reasons };
