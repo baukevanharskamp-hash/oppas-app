@@ -6,6 +6,8 @@ import { useApp, useRpc } from "@/components/AppProvider";
 import { Gate } from "@/components/Gate";
 import { Avatar, Empty, Page, ReportButton, Section, Spinner, StatusBadge } from "@/components/ui";
 import { SitterSummary } from "@/components/SitterCard";
+import { GuardianDecline, watchStatus, type Watch } from "@/components/Guardian";
+import { Eye } from "lucide-react";
 import { formatDate, formatSlot, todayLocal } from "@/lib/domain/time";
 import type { Occurrence, PublicSitter, RequestRow } from "@/lib/types";
 
@@ -16,6 +18,7 @@ interface Detail {
   my_match: { fit_occurrence_ids: string[]; total_count: number; over_budget: boolean } | null;
   my_responses: { answer: string; occurrence_id: string | null }[]; my_bookings: BookingLite[];
   responses: Resp[] | null; matched_count: number | null; bookings: BookingLite[] | null;
+  watching?: Watch[];
 }
 
 export default function RequestPage() {
@@ -28,7 +31,9 @@ function RequestDetail() {
   if (error) return <Page title="Verzoek" back="/"><Empty>{error}</Empty></Page>;
   if (data === undefined) return <Spinner />;
   if (data === null) return <Page title="Verzoek" back="/"><Empty>Dit verzoek bestaat niet (meer) of is niet voor jou.</Empty></Page>;
-  return data.is_owner ? <OwnerView d={data} /> : <SitterView d={data} />;
+  if (data.is_owner) return <OwnerView d={data} />;
+  if (!data.my_match && data.watching?.length) return <GuardianView d={data} />;
+  return <SitterView d={data} />;
 }
 
 function Summary({ d }: { d: Detail }) {
@@ -196,6 +201,31 @@ function SitterView({ d }: { d: Detail }) {
           </div>
         </div>
       )}
+    </Page>
+  );
+}
+
+/** Voor de gekoppelde ouder van een tiener-oppas: meekijken en zo nodig afzeggen. */
+function GuardianView({ d }: { d: Detail }) {
+  const r = d.request;
+  return (
+    <Page title="Meekijken" subtitle="Verzoek aan je kind" back="/kinderen">
+      <div className="flex items-center gap-3 px-1"><Avatar name={r.parent_first_name ?? "?"} />
+        <div><p className="font-bold">{r.parent_first_name}</p><p className="text-sm text-ink-soft">{r.street}</p></div>
+        <span className="ml-auto"><ReportButton targetId={r.parent_id} /></span></div>
+      <Summary d={d} />
+      {d.watching!.map((w) => {
+        const [label, cls] = watchStatus(w);
+        return (
+          <div key={w.minor_id} className="card space-y-3">
+            <div className="flex items-center gap-3"><span className="icon-tile bg-violet/12 text-violet"><Eye size={20} /></span>
+              <span className={`badge ${cls}`}>{label}</span></div>
+            <p className="text-sm text-ink-soft">Je krijgt een kopie van elk bericht dat {w.first_name} krijgt. {w.confirmed ? "Annuleren kan bij Afspraken." : `Wil je niet dat ${w.first_name} hier oppast? Zeg dan af namens ${w.first_name}.`}</p>
+            {w.confirmed ? <Link href="/afspraken" className="btn-ghost w-full">Naar de afspraak</Link>
+              : w.answer !== "afgewezen" && r.status === "open" && <GuardianDecline requestId={r.id} minorId={w.minor_id} name={w.first_name} />}
+          </div>
+        );
+      })}
     </Page>
   );
 }

@@ -41,6 +41,10 @@ interface NotifyOpts {
   requestId?: string | null;
   bookingId?: string | null;
   dedupe: string;
+  /** Eigen tekst voor de kopie aan de ouder van een tiener (anders een algemene kopie). */
+  guardianCopy?: (child: string) => Message;
+  /** Interne vlag: dit is zelf al een kopie. */
+  isCopy?: boolean;
 }
 
 interface DueRow {
@@ -92,6 +96,18 @@ export class Engine {
       }
     }
     if (rows.length) await this.svc("svc_insert_notifications", { p_rows: rows });
+    // Alles wat naar een tiener gaat, gaat als kopie ook naar diens gekoppelde ouder(s).
+    // Zonder spoed of escalatie: de ouder kijkt mee, maar hoeft niet te reageren.
+    if (!o.isCopy) {
+      for (const r of recips.values()) {
+        if (!r.is_minor || !r.guardian_ids?.length) continue;
+        const mm = typeof m === "function" ? m(r) : m;
+        const copy = o.guardianCopy ? o.guardianCopy(r.first_name) : msg.kopie(mm, r.first_name);
+        await this.notify(r.guardian_ids, copy, {
+          requestId: o.requestId, bookingId: o.bookingId, dedupe: `${o.dedupe}:kopie:${r.id}`, isCopy: true,
+        }, now);
+      }
+    }
     await this.sendDue(now);
   }
 
@@ -217,17 +233,11 @@ export class Engine {
         const ctx = await this.svc<Json>("svc_booking_context", { p_request: p.request_id, p_booking: null });
         const r = ctx.request;
         const mine = (ctx.bookings as Json[]).filter((b) => b.sitter_id === p.sitter_id && b.status === "voorgesteld");
-        const sitter = (await this.recipients([p.sitter_id])).get(p.sitter_id);
         const stamp = mine.map((b) => b.id).sort().join(",").slice(0, 80);
         await this.notify([p.sitter_id], msg.gekozen(r, mine.length), {
           urgent: r.is_urgent, escalateAfterMinutes: r.escalate_after_minutes, requestId: r.id,
-          dedupe: `gekozen:${stamp}`,
+          dedupe: `gekozen:${stamp}`, guardianCopy: (child) => msg.gekozenKopie(r, child),
         }, now);
-        if (sitter?.guardian_ids.length) {
-          await this.notify(sitter.guardian_ids, msg.gekozenKopie(r, sitter.first_name), {
-            requestId: r.id, dedupe: `kopie_gekozen:${stamp}`,
-          }, now);
-        }
         return;
       }
       case "booking_confirmed": {
@@ -240,8 +250,9 @@ export class Engine {
           urgent: r.is_urgent, requestId: r.id, dedupe: `bevestigd:${stamp}`,
         }, now);
         if (sitter?.guardian_ids.length) {
+          // De oppas zelf krijgt hier geen bericht (die bevestigde net), de ouder van een tiener wel.
           await this.notify(sitter.guardian_ids, msg.bevestigdKopie(r, sitter.first_name), {
-            requestId: r.id, dedupe: `kopie_bevestigd:${stamp}`,
+            requestId: r.id, dedupe: `kopie_bevestigd:${stamp}`, isCopy: true,
           }, now);
         }
         if (r.status === "ingevuld") {
@@ -263,10 +274,26 @@ export class Engine {
         const r = ctx.request, b = ctx.booking;
         if (!b) return;
         const sitter = (await this.recipients([b.sitter_id])).get(b.sitter_id);
-        const parties = [b.parent_id, b.sitter_id, ...(sitter?.guardian_ids ?? [])].filter((id) => id !== p.by);
+        const parties = [b.parent_id, b.sitter_id].filter((id) => id !== p.by);
+        // Annuleerde de ouder van de tiener niet zelf? Dan krijgt die een kopie via de tiener.
+        // Annuleerde de tiener zelf, dan moet de ouder het ook weten.
+        const guardians = (sitter?.guardian_ids ?? []).filter((id) => id !== p.by);
+        if (p.by === b.sitter_id && guardians.length) {
+          await this.notify(guardians, msg.kopie(msg.geannuleerd(r, b.date, ctx.names[p.by] ?? "Je kind", b.cancel_reason ?? ""), sitter!.first_name), {
+            bookingId: b.id, dedupe: `geannuleerd:${b.id}:kopie`, isCopy: true,
+          }, now);
+        }
         const soon = dayNumber(b.date) - dayNumber(todayLocal(now)) <= 1;
         await this.notify(parties, msg.geannuleerd(r, b.date, ctx.names[p.by] ?? "Iemand", b.cancel_reason ?? ""), {
           urgent: soon, bookingId: b.id, dedupe: `geannuleerd:${b.id}`,
+        }, now);
+        return;
+      }
+      case "guardian_declined": {
+        const ctx = await this.svc<Json>("svc_booking_context", { p_request: p.request_id, p_booking: null });
+        const r = ctx.request;
+        await this.notify([p.minor_id], msg.ouderAfgezegd(r, ctx.names[p.by] ?? "Je ouder"), {
+          requestId: r.id, dedupe: `ouder_afgezegd:${r.id}:${p.minor_id}`, isCopy: true,
         }, now);
         return;
       }

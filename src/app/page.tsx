@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Bell, CalendarHeart, ChevronRight, Clock3, Inbox, Plus, Settings2, Smartphone, Sparkles, UserCheck, Users, Zap } from "lucide-react";
+import { Eye, Bell, CalendarHeart, ChevronRight, Clock3, Inbox, Plus, Settings2, Smartphone, Sparkles, UserCheck, Users, Zap } from "lucide-react";
 import { useApp, useRpc } from "@/components/AppProvider";
 import { Gate } from "@/components/Gate";
 import { Avatar, Empty, IconButton, Page, Section, StatusBadge } from "@/components/ui";
@@ -78,7 +78,7 @@ function Dashboard() {
       )}
 
       {pendingKids.map((c) => (
-        <Link key={c.minor_id} href="/profiel#kinderen" className="pressable card flex items-center gap-4 border-sun/50 bg-sun/10">
+        <Link key={c.minor_id} href="/kinderen" className="pressable card flex items-center gap-4 border-sun/50 bg-sun/10">
           <span className="icon-tile bg-sun text-ink"><UserCheck size={22} /></span>
           <span className="flex-1"><span className="block font-bold">{c.first_name} wil oppassen</span><span className="text-sm text-ink-soft">Keur het account goed en stel eindtijden in</span></span>
           <ChevronRight size={20} className="text-ink-soft" />
@@ -99,7 +99,8 @@ function Dashboard() {
         {me.is_sitter && <Tile href="/beschikbaarheid" Icon={Clock3} tone="bg-violet text-white" title="Mijn rooster" sub="Wanneer kun je?" />}
         <Tile href="/afspraken" Icon={CalendarHeart} tone="bg-mint text-white" title="Afspraken" sub={`${upcoming.length} gepland`} />
         {me.is_admin && <Tile href="/beheer" Icon={Settings2} tone="bg-ink text-bg" title="Beheer" sub="Leden & invites" />}
-        {!me.is_sitter && !me.is_admin && <Tile href="/profiel#kinderen" Icon={Users} tone="bg-sky text-white" title="Huishouden" sub="Uitnodigen" />}
+        {me.children.length > 0 && <Tile href="/kinderen" Icon={Eye} tone="bg-violet text-white" title="Meekijken" sub={me.children.map((c) => c.first_name).join(" & ")} />}
+        {!me.is_sitter && !me.is_admin && me.children.length === 0 && <Tile href="/profiel#kinderen" Icon={Users} tone="bg-sky text-white" title="Huishouden" sub="Uitnodigen" />}
       </div>
 
       {!standalone && (

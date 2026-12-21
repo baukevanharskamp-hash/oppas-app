@@ -25,8 +25,8 @@ export const msg = {
   gekozenKopie: (r: Req, child: string): Message => ({
     kind: "kopie_gekozen",
     title: `${child} is gevraagd om op te passen`,
-    body: `${r.parent_first_name ?? "Een ouder"} vraagt ${child} om op te passen op ${when(r)}. Je kunt de afspraak bekijken of annuleren.`,
-    url: `/afspraken`,
+    body: `${r.parent_first_name ?? "Een ouder"} vraagt ${child} om op te passen op ${when(r)}. Je kunt meekijken of namens ${child} afzeggen.`,
+    url: `/verzoek/${r.id}`,
   }),
   bevestigd: (r: Req, sitter: string): Message => ({
     kind: "bevestigd",
@@ -39,6 +39,19 @@ export const msg = {
     title: `${child} heeft een oppasafspraak`,
     body: `${child} past op bij ${r.parent_first_name ?? "een buur"} op ${when(r)}. Contactgegevens staan bij Afspraken.`,
     url: `/afspraken`,
+  }),
+  /** Algemene kopie aan de gekoppelde ouder van een tiener. */
+  kopie: (m: Message, child: string): Message => ({
+    kind: `kopie_${m.kind}`,
+    title: `${child}: ${m.title}`,
+    body: `Kopie van een bericht aan ${child}. ${m.body}`,
+    url: m.url,
+  }),
+  ouderAfgezegd: (r: Req, guardian: string): Message => ({
+    kind: "ouder_afgezegd",
+    title: "Dit verzoek gaat niet door voor jou",
+    body: `${guardian} heeft voor jou afgezegd voor het verzoek van ${r.parent_first_name ?? "je buur"} op ${when(r)}.`,
+    url: `/verzoek/${r.id}`,
   }),
   alIngevuld: (r: Req): Message => ({
     kind: "al_ingevuld",
@@ -68,7 +81,7 @@ export const msg = {
     kind: "goedkeuring_nodig",
     title: `${child} wil oppassen via de buurtapp`,
     body: `Keur het account van ${child} goed en stel de maximale eindtijden in. Pas daarna is ${child} zichtbaar.`,
-    url: `/profiel#kinderen`,
+    url: `/kinderen`,
   }),
   herinnering: (date: string, start: string, end: string, other: string): Message => ({
     kind: "herinnering",

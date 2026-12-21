@@ -797,6 +797,16 @@ begin
                               where x.request_id = r.id and x.sitter_id = v_uid), '[]'),
     'my_bookings', coalesce((select jsonb_agg(to_jsonb(b)) from bookings b
                              where b.request_id = r.id and b.sitter_id = v_uid), '[]'),
+    'watching', coalesce((select jsonb_agg(jsonb_build_object(
+        'minor_id', g.minor_id, 'first_name', cp.first_name,
+        'answer', (select x.answer from responses x where x.request_id = r.id and x.sitter_id = g.minor_id
+                   order by x.created_at desc limit 1),
+        'proposed', exists (select 1 from bookings b where b.request_id = r.id and b.sitter_id = g.minor_id and b.status = 'voorgesteld'),
+        'confirmed', exists (select 1 from bookings b where b.request_id = r.id and b.sitter_id = g.minor_id and b.status = 'bevestigd')))
+      from guardian_links g join profiles cp on cp.id = g.minor_id
+      where g.guardian_id = v_uid and (
+        exists (select 1 from request_matches m where m.request_id = r.id and m.sitter_id = g.minor_id)
+        or exists (select 1 from bookings b where b.request_id = r.id and b.sitter_id = g.minor_id))), '[]'),
     'responses', case when v_is_owner then coalesce((
         select jsonb_agg(jsonb_build_object(
           'sitter', public_sitter(x.sitter_id),
@@ -1026,6 +1036,67 @@ begin
       when exists (select 1 from guardian_links where minor_id = p_minor and approved_at is not null) then 'active'
       else 'pending' end
     where id = p_minor;
+end $$;
+
+-- Alles waar een gekoppelde ouder van een tiener-oppas mee kan kijken: per kind de status,
+-- de eindtijden, de verzoeken die het kind kreeg (met het antwoord) en de afspraken.
+-- Security invoker: de RLS-policies bepalen wat zichtbaar is.
+create or replace function public.guardian_overview() returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'minor_id', g.minor_id, 'first_name', cp.first_name, 'status', cp.status,
+      'approved', g.approved_at is not null, 'age', member_age(g.minor_id),
+      'max_end_weekday', g.max_end_weekday, 'max_end_weekend', g.max_end_weekend,
+      'requests', coalesce((select jsonb_agg(jsonb_build_object(
+            'id', r.id, 'kind', r.kind, 'start_date', r.start_date, 'start_time', r.start_time, 'end_time', r.end_time,
+            'status', r.status, 'is_urgent', r.is_urgent, 'children_count', r.children_count,
+            'parent_first_name', pp.first_name, 'street', s.name,
+            'fit_count', cardinality(m.fit_occurrence_ids), 'total_count', m.total_count,
+            'answer', (select x.answer from responses x where x.request_id = r.id and x.sitter_id = g.minor_id
+                       order by x.created_at desc limit 1),
+            'proposed', exists (select 1 from bookings b where b.request_id = r.id and b.sitter_id = g.minor_id
+                                and b.status = 'voorgesteld'),
+            'confirmed', exists (select 1 from bookings b where b.request_id = r.id and b.sitter_id = g.minor_id
+                                 and b.status = 'bevestigd'))
+          order by r.start_date, r.start_time)
+        from request_matches m
+        join requests r on r.id = m.request_id
+        join profiles pp on pp.id = r.parent_id
+        join streets s on s.id = pp.street_id
+        where m.sitter_id = g.minor_id and r.status <> 'geannuleerd'
+          and exists (select 1 from request_occurrences o where o.request_id = r.id and o.date >= current_date)), '[]'),
+      'upcoming_count', (select count(*) from bookings b join request_occurrences o on o.id = b.occurrence_id
+                         where b.sitter_id = g.minor_id and b.status in ('voorgesteld', 'bevestigd') and o.date >= current_date))
+    order by cp.first_name), '[]')
+  from guardian_links g join profiles cp on cp.id = g.minor_id
+  where g.guardian_id = auth.uid()
+$$;
+
+-- De ouder van een tiener zegt namens het kind "liever niet": het kind reageert niet meer
+-- op dit verzoek, een voorstel vervalt en de vragende ouder hoort het meteen.
+create or replace function public.guardian_decline(p_request uuid, p_minor uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_had_proposal boolean;
+begin
+  if not is_guardian_of(p_minor) then raise exception 'Je bent niet gekoppeld aan dit kind.'; end if;
+  if not exists (select 1 from request_matches where request_id = p_request and sitter_id = p_minor) then
+    raise exception 'Dit verzoek is niet aan je kind gestuurd.';
+  end if;
+  if exists (select 1 from bookings where request_id = p_request and sitter_id = p_minor and status = 'bevestigd') then
+    raise exception 'Deze afspraak is al bevestigd. Annuleer hem bij Afspraken.';
+  end if;
+  update bookings set status = 'geannuleerd', cancelled_at = now(), cancelled_by = auth.uid(),
+    cancel_reason = 'Ouder/verzorger van de oppas heeft afgezegd'
+    where request_id = p_request and sitter_id = p_minor and status = 'voorgesteld';
+  v_had_proposal := found;
+  delete from responses where request_id = p_request and sitter_id = p_minor;
+  insert into responses(request_id, sitter_id, answer) values (p_request, p_minor, 'afgewezen');
+  update notification_log set status = 'overgeslagen', reason = 'ouder/verzorger heeft afgezegd'
+    where request_id = p_request and user_id = p_minor and status = 'gepland';
+  if v_had_proposal then
+    perform emit('proposal_declined', jsonb_build_object('request_id', p_request, 'sitter_id', p_minor));
+  end if;
+  perform emit('guardian_declined', jsonb_build_object('request_id', p_request, 'minor_id', p_minor, 'by', auth.uid()));
 end $$;
 
 -- ---------------------------------------------------------------- meldingen / privacy
@@ -1365,7 +1436,7 @@ grant execute on function
   public.sitter_inbox(), public.respond(uuid, text, uuid[]), public.choose_sitter(uuid, uuid, uuid[]),
   public.confirm_bookings(uuid), public.decline_proposal(uuid), public.cancel_booking(uuid, text),
   public.my_bookings(), public.give_feedback(uuid, boolean, text), public.report(uuid, uuid, text),
-  public.guardian_set(uuid, boolean, time, time), public.my_notifications(), public.export_my_data(),
+  public.guardian_set(uuid, boolean, time, time), public.guardian_overview(), public.guardian_decline(uuid, uuid), public.my_notifications(), public.export_my_data(),
   public.delete_my_account(),
   public.admin_overview(), public.admin_create_invite(text), public.admin_revoke_invite(uuid),
   public.admin_save_street(text, boolean), public.admin_set_status(uuid, text),

@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { ChildCard } from "@/components/Guardian";
 import { useApp, useRpc } from "@/components/AppProvider";
 import { Gate } from "@/components/Gate";
 import { Avatar, Modal, Page, Section } from "@/components/ui";
@@ -157,6 +158,7 @@ function Children({ me }: { me: Me }) {
   return (
     <Section title="Huishouden en kinderen" id="kinderen">
       {me.children.map((c) => <ChildCard key={c.minor_id} c={c} />)}
+      {me.children.length > 0 && <Link href="/kinderen" className="btn-ghost w-full">Meekijken: verzoeken en afspraken van je kind</Link>}
       <div className="card space-y-2">
         <p className="text-sm text-ink-soft">Wil je kind (12–17) oppassen via de app? Maak een uitnodiging. Jij keurt het account goed en stelt de eindtijden in. Ook voor je partner kun je een uitnodiging maken.</p>
         <div className="grid grid-cols-2 gap-2">
@@ -175,29 +177,6 @@ function Children({ me }: { me: Me }) {
   );
 }
 
-function ChildCard({ c }: { c: Me["children"][number] }) {
-  const { backend, act } = useApp();
-  const [wk, setWk] = useState(c.max_end_weekday.slice(0, 5));
-  const [we, setWe] = useState(c.max_end_weekend.slice(0, 5));
-  return (
-    <div className={`card space-y-3 ${!c.approved ? "border-2 border-sun" : ""}`}>
-      <p className="font-semibold">{c.first_name} ({c.age}) · {c.approved ? "goedgekeurd" : "wacht op jouw goedkeuring"}</p>
-      <div className="grid grid-cols-2 gap-3">
-        <label><span className="label">Uiterlijk thuis, doordeweeks</span><input type="time" className="input" value={wk} onChange={(e) => setWk(e.target.value)} /></label>
-        <label><span className="label">Vrijdag en zaterdag</span><input type="time" className="input" value={we} onChange={(e) => setWe(e.target.value)} /></label>
-      </div>
-      <p className="text-xs text-ink-soft">{c.first_name} krijgt alleen verzoeken die vóór deze tijd eindigen. Jij krijgt een kopie van elke uitnodiging en bevestiging, en kunt afspraken annuleren bij Afspraken.</p>
-      {c.approved ? (
-        <div className="grid grid-cols-2 gap-2">
-          <button className="btn-ink" onClick={() => act(() => backend.call("guardian_set", { p_minor: c.minor_id, p_approve: true, p_max_weekday: wk, p_max_weekend: we }), "Opgeslagen.")}>Opslaan</button>
-          <button className="btn-danger" onClick={() => act(() => backend.call("guardian_set", { p_minor: c.minor_id, p_approve: false, p_max_weekday: wk, p_max_weekend: we }), `${c.first_name} is niet meer zichtbaar.`)}>Goedkeuring intrekken</button>
-        </div>
-      ) : (
-        <button className="btn-primary w-full" onClick={() => act(() => backend.call("guardian_set", { p_minor: c.minor_id, p_approve: true, p_max_weekday: wk, p_max_weekend: we }), `${c.first_name} is goedgekeurd.`)}>Goedkeuren</button>
-      )}
-    </div>
-  );
-}
 
 function Privacy() {
   const { backend, act, refresh, toast } = useApp();

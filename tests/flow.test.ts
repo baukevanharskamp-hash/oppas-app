@@ -225,3 +225,52 @@ describe("onboarding en account", () => {
     expect(r.occurrences[0].status).toBe("open");
   });
 });
+
+describe("ouder van een tiener kijkt mee", () => {
+  const req = "00000000-0000-4000-8000-000000000e04"; // Fatima, wekelijks; past bij Lotte (15)
+
+  test("elk bericht aan de tiener gaat als kopie naar de gekoppelde ouder, niet naar anderen", async () => {
+    const noon = zonedToUtc(todayLocal(), "12:00");
+    await ctx.engine.processEvents(noon);
+    expect((await log(ID.lotte)).some((n) => n.kind === "nieuw_verzoek" && n.request_id === req)).toBe(true);
+    const copies = (await log(ID.sanne)).filter((n) => n.kind === "kopie_nieuw_verzoek" && n.request_id === req);
+    expect(copies.length).toBeGreaterThan(0);
+    expect(copies[0].title).toContain("Lotte");
+    expect(copies.every((n) => n.escalation_step === 0)).toBe(true); // geen spoedladder voor kopieën
+    expect((await log(ID.pieter)).some((n) => n.request_id === req)).toBe(false);
+    // Volwassen oppassers hebben geen meekijker: Ruben's berichten leveren geen kopieën op.
+    expect((await log()).filter((n) => n.kind.startsWith("kopie_") && n.user_id !== ID.sanne)).toEqual([]);
+  });
+
+  test("overzicht voor de ouder en meekijken bij het verzoek", async () => {
+    await ctx.engine.processEvents(zonedToUtc(todayLocal(), "12:00"));
+    const ov = await ctx.as<Row[]>(ID.sanne, "guardian_overview");
+    const lotte = ov.find((c) => c.minor_id === ID.lotte)!;
+    expect(lotte.approved).toBe(true);
+    expect(lotte.requests.map((r: Row) => r.id)).toContain(req);
+    expect(lotte.requests[0].parent_first_name).toBe("Fatima");
+    expect(await ctx.as<Row[]>(ID.joost, "guardian_overview")).toEqual([]);
+    const r = await ctx.as<Row>(ID.sanne, "get_request", { p_request: req });
+    expect(r.watching.map((w: Row) => w.first_name)).toEqual(["Lotte"]);
+    // Meekijken geeft geen contactgegevens: die komen pas na een bevestigde afspraak.
+    const priv = await asUser<Row>(ctx.db, ID.sanne, "select * from user_private where user_id = $1", [ID.fatima]);
+    expect(priv).toEqual([]);
+  });
+
+  test("ouder zegt namens de tiener af: voorstel vervalt, vragende ouder en tiener horen het", async () => {
+    const noon = zonedToUtc(todayLocal(), "12:00");
+    await ctx.engine.processEvents(noon);
+    await ctx.as(ID.lotte, "respond", { p_request: req, p_answer: "interesse", p_occurrence_ids: null });
+    await ctx.as(ID.fatima, "choose_sitter", { p_request: req, p_sitter: ID.lotte, p_occurrence_ids: null });
+    await ctx.engine.processEvents(noon);
+    await expect(ctx.as(ID.pieter, "guardian_decline", { p_request: req, p_minor: ID.lotte })).rejects.toThrow(/niet gekoppeld/);
+    await ctx.as(ID.sanne, "guardian_decline", { p_request: req, p_minor: ID.lotte });
+    await ctx.engine.processEvents(noon);
+    expect((await log(ID.fatima)).some((n) => n.kind === "voorstel_afgewezen")).toBe(true);
+    expect((await log(ID.lotte)).some((n) => n.kind === "ouder_afgezegd")).toBe(true);
+    const inbox = await ctx.as<Row[]>(ID.lotte, "sitter_inbox");
+    const item = inbox.find((x) => x.request.id === req)!;
+    expect(item.my_answer).toBe("afgewezen");
+    expect(item.proposed).toBe(false);
+  });
+});
