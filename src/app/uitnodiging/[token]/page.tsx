@@ -1,4 +1,5 @@
 "use client";
+import { FacePicker } from "@/components/Face";
 import { AddressFields, addressComplete, emptyAddress, type AddressValue } from "@/components/AddressFields";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -32,6 +33,7 @@ export default function InvitePage() {
   const [role, setRole] = useState<{ parent: boolean; sitter: boolean }>({ parent: true, sitter: false });
   const [f, setF] = useState({ first: "", last: "", birth: "", phone: "", email: "" });
   const [addr, setAddr] = useState<AddressValue>(emptyAddress());
+  const [face, setFace] = useState("");
   const email = (ready && backend?.userEmail?.()) || "";
   const [busy, setBusy] = useState(false);
   const [presets, setPresets] = useState<number[]>([]);
@@ -74,6 +76,7 @@ export default function InvitePage() {
         p_token: token, p_first_name: f.first, p_last_name: f.last, p_birthdate: f.birth, p_phone: f.phone,
         p_email: f.email || email, p_street_id: addr.street_id || null, p_street_name: addr.street_name, p_postcode: addr.postcode, p_house_number: addr.house, p_is_parent: role.parent, p_is_sitter: role.sitter,
       });
+      if (face) await backend.call("set_photo", { p_photo: face }).catch(() => {});
       await backend.afterWrite();
       await refresh();
       setStep(role.sitter ? "beschikbaar" : "bereik");
@@ -118,12 +121,16 @@ export default function InvitePage() {
             <label><span className="label">E-mail 🔒</span><input className="input" type="email" value={f.email || email} onChange={set("email")} autoComplete="email" /></label>
             <AddressFields value={addr} onChange={setAddr} streets={inv.streets} parent={role.parent} />
           </div>
+          <div className="space-y-2 pt-2">
+            <p className="font-display text-lg font-extrabold">Foto of avatar</p>
+            <FacePicker value={face} onChange={setFace} minor={!!inv.for_minor} />
+          </div>
           <p className="text-xs text-ink-soft">🔒 Privé. Pas na een bevestigde afspraak zien jij en de ander elkaars naam, telefoon en e-mail; de oppas krijgt dan het huisnummer.</p>
           {age != null && age < 12 && <p className="text-sm text-red-700">Je moet minstens 12 jaar zijn.</p>}
           {age != null && age >= 12 && age < 18 && !inv.for_minor && <p className="text-sm text-red-700">Tieners melden zich aan via een uitnodiging van hun ouder/verzorger.</p>}
           <label className="flex items-start gap-2 text-sm"><input type="checkbox" required className="mt-0.5 h-5 w-5 accent-coral" id="akkoord" />
             <span>Ik ga akkoord met de <Link href="/huisregels" className="underline" target="_blank">huisregels</Link> en de <Link href="/privacy" className="underline" target="_blank">privacyverklaring</Link>.</span></label>
-          <button className="btn-primary w-full" disabled={busy || !f.first || !f.birth || !addressComplete(addr) || (role.parent && addr.in_area === false)}
+          <button className="btn-primary w-full" disabled={busy || !f.first || !f.birth || !face || !addressComplete(addr) || (role.parent && addr.in_area === false)}
             onClick={() => { if (!(document.getElementById("akkoord") as HTMLInputElement).checked) { toast("Vink de huisregels en privacyverklaring aan.", "error"); return; } createAccount(); }}>
             {busy ? "Even bezig…" : "Account aanmaken"}</button>
         </div>

@@ -1,4 +1,5 @@
 "use client";
+import { FacePicker } from "@/components/Face";
 import { AddressFields, emptyAddress, type AddressValue } from "@/components/AddressFields";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -47,28 +48,24 @@ function Details({ me }: { me: Me }) {
   const [addr, setAddr] = useState<AddressValue>(emptyAddress(me.street_id, me.house_number, me.postcode ?? ""));
   const outsideStreet = addr.in_area === false || (!addr.street_name && !!streets.data?.find((s) => s.id === addr.street_id)?.outside);
   const minor = me.age < 18;
+  const [faceOpen, setFaceOpen] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setF({ ...f, [k]: e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value });
 
-  async function pickPhoto(file: File) {
-    const img = await createImageBitmap(file);
-    const size = 256, c = document.createElement("canvas");
-    c.width = c.height = size;
-    const s = Math.min(img.width, img.height);
-    c.getContext("2d")!.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
-    setF({ ...f, photo: c.toDataURL("image/jpeg", 0.8) });
-  }
 
   return (
     <Section title="Jouw gegevens">
       <div className="card space-y-3">
         <div className="flex items-center gap-3">
           <Avatar name={f.first || "?"} url={f.photo || null} size={64} />
-          <div className="flex flex-col gap-1 text-sm">
-            <label className="cursor-pointer underline">Foto kiezen (optioneel)<input type="file" accept="image/*" className="sr-only" onChange={(e) => e.target.files?.[0] && pickPhoto(e.target.files[0])} /></label>
-            {f.photo && <button className="text-left underline text-ink-soft" onClick={() => setF({ ...f, photo: "" })}>Foto weghalen</button>}
-          </div>
+          <div className="flex-1"><p className="font-display font-extrabold">Zo herkennen buren je</p>
+            <button className="text-sm underline" onClick={() => setFaceOpen(true)}>{f.photo ? "Foto of avatar wijzigen" : "Foto of avatar kiezen"}</button></div>
         </div>
+        {!f.photo && <p className="rounded-[14px] border-2 border-ink bg-sun/25 p-3 text-sm">Kies een foto of avatar, dan herkennen jullie elkaar als je afspreekt.</p>}
+        <Modal open={faceOpen} onClose={() => setFaceOpen(false)} title="Foto of avatar">
+          <FacePicker value={f.photo} minor={minor} onChange={(v) => setF({ ...f, photo: v })} />
+          <button className="btn-primary mt-4 w-full" onClick={() => { setFaceOpen(false); act(() => backend.call("set_photo", { p_photo: f.photo }), "Opgeslagen."); }}>Klaar</button>
+        </Modal>
         <div className="grid grid-cols-2 gap-3">
           <label><span className="label">Voornaam</span><input className="input" value={f.first} onChange={set("first")} /></label>
           <label><span className="label">Achternaam 🔒</span><input className="input" value={f.last} onChange={set("last")} /></label>

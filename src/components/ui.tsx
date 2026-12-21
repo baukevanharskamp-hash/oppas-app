@@ -1,4 +1,5 @@
 "use client";
+import { AvatarArt, avatarKey } from "./Face";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -77,6 +78,8 @@ const GRADS = [
 
 export function Avatar({ name, url, size = 48 }: { name: string; url?: string | null; size?: number }) {
   const [a, b] = GRADS[(name.charCodeAt(0) + (name.charCodeAt(1) || 0)) % GRADS.length];
+  const k = avatarKey(url);
+  if (k) return <AvatarArt k={k} size={size} />;
   // eslint-disable-next-line @next/next/no-img-element
   if (url) return <img src={url} alt="" width={size} height={size} className="shrink-0 rounded-full border-[2px] border-[#2a2118] object-cover" style={{ width: size, height: size }} />;
   return (

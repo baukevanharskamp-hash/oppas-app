@@ -854,11 +854,39 @@ language sql security definer set search_path = public as $$
   where r.id = p_request and r.status <> 'geannuleerd'
 $$;
 
+-- Profielfoto zoals een ander hem ziet. Een avatar ("avatar:...") ziet iedereen.
+-- Foto's van volwassenen zien actieve leden; die van tieners pas na een bevestigde afspraak.
+create or replace function public.face(p_user uuid) returns text
+language sql stable security definer set search_path = public as $$
+  select case
+    when p.photo_url is null then null
+    when p.photo_url like 'avatar:%' then p.photo_url
+    when p.id = auth.uid() or is_guardian_of(p.id) then p.photo_url
+    when coalesce(member_age(p.id), 18) >= 18 and is_active_member() then p.photo_url
+    when can_see_contact(p.id) then p.photo_url
+    else null
+  end from profiles p where p.id = p_user
+$$;
+
+-- Foto (verkleinde JPEG als data-URL) of avatar instellen. Leeg = weghalen.
+create or replace function public.set_photo(p_photo text) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_uid uuid := auth.uid();
+begin
+  if v_uid is null then raise exception 'Log eerst in.'; end if;
+  p_photo := nullif(trim(coalesce(p_photo, '')), '');
+  if p_photo is not null and not (p_photo ~ '^avatar:[a-z0-9]{1,12}$'
+      or (p_photo like 'data:image/jpeg;base64,%' and length(p_photo) < 300000)) then
+    raise exception 'Deze foto kunnen we niet gebruiken. Kies een andere.';
+  end if;
+  update profiles set photo_url = p_photo where id = v_uid;
+end $$;
+
 -- Openbaar oppasprofiel zoals andere leden het zien (geen achternaam, geen contact).
 create or replace function public.public_sitter(p_user uuid) returns jsonb
 language sql stable security invoker set search_path = public as $$
   select jsonb_build_object(
-    'id', p.id, 'first_name', p.first_name, 'street', s.name, 'photo_url', p.photo_url,
+    'id', p.id, 'first_name', p.first_name, 'street', s.name, 'photo_url', face(p.id),
     'age', member_age(p.id), 'is_minor', member_age(p.id) < 18,
     'experience_tags', to_jsonb(sp.experience_tags), 'experience_text', sp.experience_text,
     'hourly_rate', sp.hourly_rate, 'vog_self_declared', sp.vog_self_declared)
@@ -884,6 +912,7 @@ begin
   return jsonb_build_object(
     'request', to_jsonb(r) || jsonb_build_object(
         'parent_first_name', (select first_name from profiles where id = r.parent_id),
+        'parent_photo_url', face(r.parent_id),
         'street', (select s.name from profiles p join streets s on s.id = p.street_id where p.id = r.parent_id)),
     'is_owner', v_is_owner,
     'occurrences', coalesce((select jsonb_agg(to_jsonb(o) order by o.date)
@@ -932,7 +961,7 @@ create or replace function public.sitter_inbox() returns jsonb
 language sql stable security invoker set search_path = public as $$
   select coalesce(jsonb_agg(jsonb_build_object(
       'request', to_jsonb(r) || jsonb_build_object(
-          'parent_first_name', pp.first_name, 'street', s.name),
+          'parent_first_name', pp.first_name, 'parent_photo_url', face(pp.id), 'street', s.name),
       'fit_count', cardinality(m.fit_occurrence_ids), 'total_count', m.total_count, 'over_budget', m.over_budget,
       'my_answer', (select x.answer from responses x where x.request_id = r.id and x.sitter_id = auth.uid()
                     order by x.created_at desc limit 1),
@@ -1076,10 +1105,10 @@ language sql stable security invoker set search_path = public as $$
       'children_count', r.children_count, 'children_ages', to_jsonb(r.children_ages), 'note', r.note,
       'role', case when b.parent_id = auth.uid() then 'ouder' when b.sitter_id = auth.uid() then 'oppas' else 'meekijker' end,
       'has_feedback', feedback_given(b.id),
-      'parent', jsonb_build_object('id', pp.id, 'first_name', pp.first_name, 'street', ps.name,
+      'parent', jsonb_build_object('id', pp.id, 'first_name', pp.first_name, 'photo_url', face(pp.id), 'street', ps.name,
                   'last_name', ppr.last_name, 'phone', ppr.phone, 'email', ppr.email,
                   'house_number', ppa.house_number),
-      'sitter', jsonb_build_object('id', sp.id, 'first_name', sp.first_name, 'street', ss.name,
+      'sitter', jsonb_build_object('id', sp.id, 'first_name', sp.first_name, 'photo_url', face(sp.id), 'street', ss.name,
                   'age', member_age(sp.id), 'last_name', spr.last_name, 'phone', spr.phone, 'email', spr.email,
                   'iban', spr.iban, 'pay_link', spr.pay_link,
                   'hourly_rate', (select hourly_rate from sitter_profiles where user_id = sp.id)),
@@ -1143,13 +1172,13 @@ end $$;
 create or replace function public.guardian_overview() returns jsonb
 language sql stable security invoker set search_path = public as $$
   select coalesce(jsonb_agg(jsonb_build_object(
-      'minor_id', g.minor_id, 'first_name', cp.first_name, 'status', cp.status,
+      'minor_id', g.minor_id, 'first_name', cp.first_name, 'photo_url', cp.photo_url, 'status', cp.status,
       'approved', g.approved_at is not null, 'age', member_age(g.minor_id),
       'max_end_weekday', g.max_end_weekday, 'max_end_weekend', g.max_end_weekend,
       'requests', coalesce((select jsonb_agg(jsonb_build_object(
             'id', r.id, 'kind', r.kind, 'start_date', r.start_date, 'start_time', r.start_time, 'end_time', r.end_time,
             'status', r.status, 'is_urgent', r.is_urgent, 'children_count', r.children_count,
-            'parent_first_name', pp.first_name, 'street', s.name,
+            'parent_first_name', pp.first_name, 'parent_photo_url', face(pp.id), 'street', s.name,
             'fit_count', cardinality(m.fit_occurrence_ids), 'total_count', m.total_count,
             'answer', (select x.answer from responses x where x.request_id = r.id and x.sitter_id = g.minor_id
                        order by x.created_at desc limit 1),
@@ -1453,7 +1482,7 @@ begin
   perform require_admin();
   return (select coalesce(jsonb_agg(x order by (x->>'confirmed')::int desc, x->>'first_name'), '[]') from (
     select jsonb_build_object(
-      'id', p.id, 'first_name', p.first_name, 'age', member_age(p.id), 'status', p.status,
+      'id', p.id, 'first_name', p.first_name, 'photo_url', face(p.id), 'age', member_age(p.id), 'status', p.status,
       'street', (select name from streets where id = p.street_id),
       'hourly_rate', sp.hourly_rate, 'vog', sp.vog_self_declared,
       'asked', (select count(*) from request_matches m where m.sitter_id = p.id),
@@ -1673,14 +1702,14 @@ revoke execute on all functions in schema public from public, anon, authenticate
 -- Hulpfuncties die in policies gebruikt worden.
 grant execute on function public.is_admin(), public.is_active_member(), public.is_guardian_of(uuid),
   public.can_see_contact(uuid), public.can_see_address(uuid), public.can_see_request(uuid),
-  public.member_age(uuid, date), public.slot_range(date, time, time), public.feedback_given(uuid) to authenticated;
+  public.member_age(uuid, date), public.slot_range(date, time, time), public.feedback_given(uuid), public.face(uuid) to authenticated;
 
 grant execute on function public.check_invite(text) to anon, authenticated;
 
 grant execute on function
   public.accept_invite(text, text, text, date, text, text, uuid, text, boolean, boolean, text, text),
   public.create_household_invite(text, boolean),
-  public.get_me(), public.list_streets(), public.update_profile(text, text, text, text, uuid, text, boolean, boolean, text, text, text), public.check_postcode(text),
+  public.get_me(), public.list_streets(), public.update_profile(text, text, text, text, uuid, text, boolean, boolean, text, text, text), public.check_postcode(text), public.set_photo(text),
   public.save_sitter_profile(text[], text, numeric, boolean), public.set_contact_channels(text[]),
   public.save_push_subscription(text, text, text), public.delete_push_subscription(text),
   public.get_availability(uuid), public.set_availability(text, jsonb),

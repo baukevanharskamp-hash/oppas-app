@@ -228,7 +228,7 @@ function DemoTools() {
 }
 
 interface Stat {
-  id: string; first_name: string; age: number; status: string; street: string; hourly_rate: number | null; vog: boolean;
+  id: string; first_name: string; photo_url?: string | null; age: number; status: string; street: string; hourly_rate: number | null; vog: boolean;
   asked: number; said_yes: number; said_no: number; no_answer: number; chosen: number; confirmed: number; done: number;
   cancelled_by_sitter: number; declined_proposals: number; median_response_min: number | null;
   feedback_yes: number; feedback_no: number; reports: number; last_booking: string | null;
@@ -261,7 +261,7 @@ function SitterStats({ d }: { d: Overview }) {
         <article key={s.id} className="card space-y-3">
           <div className="flex items-center gap-3">
             <span className="w-5 text-center text-sm font-extrabold text-ink-soft">{i + 1}</span>
-            <Avatar name={s.first_name} />
+            <Avatar name={s.first_name} url={s.photo_url} />
             <div className="min-w-0 flex-1">
               <p className="font-bold">{s.first_name} <span className="font-semibold text-ink-soft">· {s.age}</span>{s.vog && <ShieldCheck size={14} className="ml-1 inline text-mint" />}</p>
               <p className="text-sm text-ink-soft">{s.street}{s.hourly_rate != null ? ` · €${Number(s.hourly_rate).toFixed(2).replace(".", ",")}/u` : ""}{s.last_booking ? ` · laatst ${s.last_booking.slice(5).split("-").reverse().join("-")}` : ""}</p>

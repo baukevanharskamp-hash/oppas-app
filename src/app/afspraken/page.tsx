@@ -58,7 +58,7 @@ function BookingCard({ b }: { b: Booking }) {
       {b.role === "meekijker" && <p className="rounded-2xl bg-sky/10 p-3 text-sm">Je kijkt mee als ouder van {b.sitter.first_name}. Je kunt deze afspraak annuleren.</p>}
 
       <div className="flex items-center gap-3">
-        <Avatar name={other.first_name} />
+        <Avatar name={other.first_name} url={other.photo_url} />
         <div className="min-w-0">
           <p className="font-semibold">{b.role === "oppas" ? "Oppassen bij " : b.role === "ouder" ? "Oppas: " : `${b.sitter.first_name} past op bij `}
             {other.first_name}{showContact && other.last_name ? ` ${other.last_name}` : ""}{b.role === "ouder" && b.sitter.age ? ` (${b.sitter.age})` : ""}</p>

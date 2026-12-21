@@ -18,7 +18,7 @@ export interface RequestRow {
   start_time: string; end_time: string; budget_per_hour: number | null; allow_over_budget: boolean;
   children_count: number; children_ages: number[]; min_sitter_age: number; note: string; is_urgent: boolean;
   escalate_after_minutes: number; status: "open" | "ingevuld" | "geannuleerd"; created_at: string;
-  parent_first_name?: string; street?: string;
+  parent_first_name?: string; parent_photo_url?: string | null; street?: string;
 }
 
 export interface Occurrence { id: string; request_id: string; date: string; status: "open" | "ingevuld" | "geannuleerd" }
@@ -28,7 +28,7 @@ export interface PublicSitter {
   experience_tags: string[]; experience_text: string; hourly_rate: number; vog_self_declared: boolean;
 }
 
-export interface Person { id: string; first_name: string; street: string; last_name?: string | null; phone?: string | null; email?: string | null; house_number?: string | null; age?: number;
+export interface Person { id: string; first_name: string; photo_url?: string | null; street: string; last_name?: string | null; phone?: string | null; email?: string | null; house_number?: string | null; age?: number;
   iban?: string | null; pay_link?: string | null; hourly_rate?: number | null }
 
 export interface Booking {

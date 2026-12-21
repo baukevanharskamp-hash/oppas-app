@@ -48,6 +48,12 @@ insert into public.profiles (id, household_id, first_name, street_id, is_parent,
   ('00000000-0000-4000-8000-000000000d05', '00000000-0000-4000-8000-000000000b08', 'Ingrid', '00000000-0000-4000-8000-000000000a01', false, true, false, 'active', '{sms,email}'),
   ('00000000-0000-4000-8000-000000000d06', '00000000-0000-4000-8000-000000000b09', 'Ruben', '00000000-0000-4000-8000-000000000a05', false, true, false, 'active', '{push,email}');
 
+-- Demo: avatars, zodat je ziet hoe het eruitziet.
+update public.profiles set photo_url = 'avatar:' || v.k from (values
+  ('Marieke','a2'),('Joost','a8'),('Fatima','a9'),('Sanne','a4'),('Pieter','a12'),('Lotte','a6'),
+  ('Daan','a10'),('Noor','a7'),('Ahmed','a5'),('Ingrid','a11'),('Ruben','a1')) v(n, k)
+where first_name = v.n;
+
 insert into public.user_private (user_id, last_name, phone, email) values
   ('00000000-0000-4000-8000-000000000c01', 'de Vries', '+31600000001', 'marieke@example.com'),
   ('00000000-0000-4000-8000-000000000c02', 'Jansen', '+31600000002', 'joost@example.com'),

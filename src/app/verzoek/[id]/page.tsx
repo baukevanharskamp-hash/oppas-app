@@ -168,7 +168,7 @@ function SitterView({ d }: { d: Detail }) {
 
   return (
     <Page title="Oppasverzoek" back="/">
-      <div className="flex items-center gap-3 px-1"><Avatar name={r.parent_first_name ?? "?"} />
+      <div className="flex items-center gap-3 px-1"><Avatar name={r.parent_first_name ?? "?"} url={r.parent_photo_url} />
         <div><p className="font-semibold">{r.parent_first_name}</p><p className="text-sm text-ink-soft">{r.street} · huisnummer volgt na bevestiging</p></div>
         <span className="ml-auto"><ReportButton targetId={r.parent_id} /></span></div>
       <Summary d={d} />
@@ -217,7 +217,7 @@ function GuardianView({ d }: { d: Detail }) {
   const r = d.request;
   return (
     <Page title="Meekijken" subtitle="Verzoek aan je kind" back="/kinderen">
-      <div className="flex items-center gap-3 px-1"><Avatar name={r.parent_first_name ?? "?"} />
+      <div className="flex items-center gap-3 px-1"><Avatar name={r.parent_first_name ?? "?"} url={r.parent_photo_url} />
         <div><p className="font-bold">{r.parent_first_name}</p><p className="text-sm text-ink-soft">{r.street}</p></div>
         <span className="ml-auto"><ReportButton targetId={r.parent_id} /></span></div>
       <Summary d={d} />

@@ -176,6 +176,18 @@ describe("kiezen, bevestigen en daarna", () => {
 });
 
 describe("onboarding en account", () => {
+  test("foto's: avatar ziet iedereen, tienerfoto pas na bevestigde afspraak", async () => {
+    const photo = "data:image/jpeg;base64,AAAA";
+    await ctx.as(ID.lotte, "set_photo", { p_photo: photo });
+    await ctx.as(ID.noor, "set_photo", { p_photo: photo });
+    await ctx.as(ID.joost, "set_photo", { p_photo: "avatar:a8" });
+    const seen = async (viewer: string, who: string) => (await ctx.as<Row>(viewer, "public_sitter", { p_user: who }))?.photo_url;
+    expect(await seen(ID.pieter, ID.noor)).toBe(photo);        // volwassen oppas: zichtbaar
+    expect(await seen(ID.pieter, ID.lotte)).toBeNull();         // tiener zonder afspraak: niet
+    expect(await seen(ID.sanne, ID.lotte)).toBe(photo);         // eigen ouder wel
+    await expect(ctx.as(ID.joost, "set_photo", { p_photo: "https://evil.example/x.png" })).rejects.toThrow(/foto/);
+  });
+
   test("postcodes: alleen ouders binnen de toegestane postcodes", async () => {
     await ctx.db.query("insert into allowed_postcodes(code) values ('1398AA'), ('1399')");
     try {

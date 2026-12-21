@@ -9,11 +9,11 @@ import { formatSlot, relativeDay } from "@/lib/domain/time";
 
 interface ChildReq {
   id: string; kind: string; start_date: string; start_time: string; end_time: string; status: string; is_urgent: boolean;
-  children_count: number; parent_first_name: string; street: string; fit_count: number; total_count: number;
+  children_count: number; parent_first_name: string; parent_photo_url?: string | null; street: string; fit_count: number; total_count: number;
   answer: string | null; proposed: boolean; confirmed: boolean;
 }
 interface ChildOverview {
-  minor_id: string; first_name: string; status: string; approved: boolean; age: number;
+  minor_id: string; first_name: string; photo_url?: string | null; status: string; approved: boolean; age: number;
   max_end_weekday: string; max_end_weekend: string; requests: ChildReq[]; upcoming_count: number;
 }
 
@@ -42,7 +42,7 @@ function Kinderen() {
         return (
           <div key={c.minor_id} className="space-y-4">
             <div className="flex items-center gap-3 px-1">
-              <Avatar name={c.first_name} size={52} />
+              <Avatar name={c.first_name} url={c.photo_url} size={52} />
               <div className="flex-1">
                 <p className="text-xl font-extrabold tracking-tight">{c.first_name} <span className="font-semibold text-ink-soft">· {c.age}</span></p>
                 <p className="text-sm text-ink-soft">{c.approved ? (c.status === "paused" ? "Gepauzeerd door de beheerder" : "Actief als oppas") : "Wacht op jouw goedkeuring"}</p>
@@ -60,7 +60,7 @@ function Kinderen() {
                 return (
                   <div key={r.id} className="card space-y-3">
                     <Link href={`/verzoek/${r.id}`} className="flex items-center gap-3">
-                      <Avatar name={r.parent_first_name} />
+                      <Avatar name={r.parent_first_name} url={r.parent_photo_url} />
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center gap-2 font-bold">{relativeDay(r.start_date)} · {formatSlot(r.start_time, r.end_time)}
                           {r.is_urgent && <span className="badge bg-coral text-white"><Zap size={12} />Spoed</span>}</span>

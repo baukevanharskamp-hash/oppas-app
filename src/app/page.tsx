@@ -72,7 +72,7 @@ function Dashboard() {
             <p className="text-[34px] font-extrabold leading-none tracking-[-0.04em]">{relativeDay(next.date)}</p>
             <p className="mt-1 text-xl font-bold text-white/90">{formatSlot(next.start_time, next.end_time)}</p>
             <div className="mt-5 flex items-center gap-3 rounded-[20px] bg-white/10 p-3 backdrop-blur">
-              <Avatar name={nextOther.first_name} size={40} />
+              <Avatar name={nextOther.first_name} url={nextOther.photo_url} size={40} />
               <span className="flex-1 text-[15px] font-semibold">{next.role === "ouder" ? `${next.sitter.first_name} past op` : next.role === "oppas" ? `Oppassen bij ${next.parent.first_name}` : `${next.sitter.first_name} past op bij ${next.parent.first_name}`}</span>
               <ChevronRight size={20} className="text-white/60" />
             </div>
@@ -122,7 +122,7 @@ function Dashboard() {
           {inbox.loading ? <div className="skeleton h-24" /> : todo.length === 0 ? <Empty icon={<Inbox size={22} />}>Geen nieuwe verzoeken. Je krijgt een melding als iemand je nodig heeft die bij je beschikbaarheid past.</Empty> :
             todo.map((i) => (
               <Link key={i.request.id} href={`/verzoek/${i.request.id}`} className="pressable card flex gap-4">
-                <Avatar name={i.request.parent_first_name ?? "?"} size={50} />
+                <Avatar name={i.request.parent_first_name ?? "?"} url={i.request.parent_photo_url} size={50} />
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-2 font-bold">{relativeDay(i.request.start_date)} · {formatSlot(i.request.start_time, i.request.end_time)}
                     {i.request.is_urgent && <span className="badge bg-coral text-white"><Zap size={12} />Spoed</span>}</span>
@@ -156,7 +156,7 @@ function Dashboard() {
           const other = b.role === "ouder" ? b.sitter : b.parent;
           return (
             <Link key={b.id} href="/afspraken" className="pressable card flex items-center gap-4 py-4">
-              <Avatar name={other.first_name} />
+              <Avatar name={other.first_name} url={other.photo_url} />
               <span className="min-w-0 flex-1"><span className="block font-bold">{relativeDay(b.date)} · {formatSlot(b.start_time, b.end_time)}</span>
                 <span className="text-sm text-ink-soft">{b.role === "ouder" ? `${b.sitter.first_name} past op` : b.role === "oppas" ? `Oppassen bij ${b.parent.first_name}` : `${b.sitter.first_name} past op bij ${b.parent.first_name}`}</span></span>
               <StatusBadge status={b.status} />
