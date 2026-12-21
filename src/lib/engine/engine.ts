@@ -1,0 +1,287 @@
+// De meldingen-motor. Verwerkt de outbox (events), doet de matching, plant meldingen
+// volgens voorkeur, stille uren en spoedregel, en verstuurt wat klaarstaat.
+// Draait op de server (met de service_role-sleutel) en in de demo in de browser.
+import { matchRequest, type Candidate, type MatchRequest, type Occurrence } from "../domain/matching";
+import { msg, SETTINGS_PATH, type Message } from "../domain/messages";
+import {
+  planDeliveries, smsAllowed, usableChannels, isQuiet,
+  type Channel, type RecipientInfo,
+} from "../domain/notify";
+import { dayNumber, todayLocal } from "../domain/time";
+
+export type Svc = <T = unknown>(fn: string, args?: Record<string, unknown>) => Promise<T>;
+
+export interface Recipient extends RecipientInfo {
+  first_name: string;
+  status: string;
+  guardian_ids: string[];
+  push: { endpoint: string; p256dh: string; auth: string }[];
+}
+
+export interface OutMessage extends Message { absUrl: string; settingsUrl: string; notificationId: string }
+
+export interface SendResult {
+  status: "verzonden" | "gesimuleerd" | "mislukt" | "overgeslagen";
+  reason?: string;
+  cost?: number;
+}
+
+export interface Senders {
+  emailAvailable: boolean;
+  push(r: Recipient, m: OutMessage): Promise<SendResult>;
+  email(r: Recipient, m: OutMessage): Promise<SendResult>;
+  sms(r: Recipient, m: OutMessage, costEur: number): Promise<SendResult>;
+}
+
+interface SmsBudget { enabled: boolean; limit: number; cost: number; spent: number; reminder_hour: number; wijk: string; admins: string[] }
+
+interface NotifyOpts {
+  urgent?: boolean;
+  escalateAfterMinutes?: number | null;
+  requestId?: string | null;
+  bookingId?: string | null;
+  dedupe: string;
+}
+
+interface DueRow {
+  id: string; user_id: string; kind: string; channel: Channel | "inapp"; title: string; body: string; url: string;
+  escalation_step: number; request_id: string | null; booking_id: string | null; dedupe_key: string | null;
+  responded: boolean; request_open: boolean; is_urgent: boolean;
+}
+
+type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+export class Engine {
+  constructor(private svc: Svc, private senders: Senders, private appUrl: string) {}
+
+  private async budget(): Promise<SmsBudget> {
+    const b = await this.svc<Json>("svc_sms_budget");
+    return { enabled: !!b.enabled, limit: Number(b.limit), cost: Number(b.cost), spent: Number(b.spent),
+      reminder_hour: b.reminder_hour, wijk: b.wijk, admins: b.admins ?? [] };
+  }
+
+  private async recipients(ids: string[]): Promise<Map<string, Recipient>> {
+    if (!ids.length) return new Map();
+    const rows = await this.svc<Recipient[]>("svc_recipients", { p_ids: [...new Set(ids)] });
+    return new Map(rows.map((r) => [r.id, r]));
+  }
+
+  /** Plant een melding voor een of meer mensen en verstuurt meteen wat nu mag. */
+  async notify(userIds: string[], m: Message | ((r: Recipient) => Message), o: NotifyOpts, now = new Date()) {
+    const recips = await this.recipients(userIds);
+    const budget = await this.budget();
+    const avail = { email: this.senders.emailAvailable, sms: smsAllowed(budget) };
+    const rows: Json[] = [];
+    for (const r of recips.values()) {
+      const mm = typeof m === "function" ? m(r) : m;
+      const plan = planDeliveries(r, avail, {
+        now, urgent: !!o.urgent, escalateAfterMinutes: o.escalateAfterMinutes ?? null,
+      });
+      const base = { user_id: r.id, kind: mm.kind, title: mm.title, body: mm.body, url: mm.url,
+        request_id: o.requestId ?? null, booking_id: o.bookingId ?? null };
+      if (!plan.length) {
+        rows.push({ ...base, channel: "inapp", status: "verzonden", reason: "geen kanaal beschikbaar, alleen in de app",
+          dedupe_key: `${o.dedupe}:${r.id}:inapp` });
+        continue;
+      }
+      for (const p of plan) {
+        rows.push({ ...base, channel: p.channel, scheduled_for: p.at.toISOString(), escalation_step: p.step,
+          reason: p.at.getTime() > now.getTime() + 1000
+            ? (p.step > 0 ? "spoedregel: volgend kanaal als er geen reactie komt" : "stille uren, wordt later verstuurd") : "",
+          dedupe_key: `${o.dedupe}:${r.id}:${p.channel}` });
+      }
+    }
+    if (rows.length) await this.svc("svc_insert_notifications", { p_rows: rows });
+    await this.sendDue(now);
+  }
+
+  /** Verstuurt alle geplande meldingen waarvan de tijd gekomen is. */
+  async sendDue(now = new Date()) {
+    const due = await this.svc<DueRow[]>("svc_due_notifications", { p_now: now.toISOString() });
+    if (!due.length) return;
+    const recips = await this.recipients(due.map((d) => d.user_id));
+    let budget = await this.budget();
+    for (const d of due) {
+      const r = recips.get(d.user_id);
+      const mark = (s: SendResult) =>
+        this.svc("svc_mark_notification", { p_id: d.id, p_status: s.status, p_reason: s.reason ?? "", p_cost: s.cost ?? 0 });
+      if (!r) { await mark({ status: "overgeslagen", reason: "ontvanger bestaat niet meer" }); continue; }
+      if (d.request_id && d.kind === "nieuw_verzoek" && !d.request_open) {
+        await mark({ status: "overgeslagen", reason: "verzoek is al ingevuld" }); continue;
+      }
+      if (d.escalation_step > 0 && d.responded) { await mark({ status: "overgeslagen", reason: "al gereageerd" }); continue; }
+      if (isQuiet(now) && r.is_minor && d.channel !== "inapp") {
+        await mark({ status: "overgeslagen", reason: "stille uren (minderjarig)" }); continue;
+      }
+      const out: OutMessage = {
+        kind: d.kind, title: d.title, body: d.body, url: d.url, notificationId: d.id,
+        absUrl: this.appUrl + d.url, settingsUrl: this.appUrl + SETTINGS_PATH,
+      };
+      let res: SendResult;
+      try {
+        if (d.channel === "push") res = await this.senders.push(r, out);
+        else if (d.channel === "email") res = await this.senders.email(r, out);
+        else if (d.channel === "sms") {
+          if (!smsAllowed(budget)) res = { status: "overgeslagen", reason: budget.enabled ? "sms-maandlimiet bereikt" : "sms staat uit" };
+          else {
+            res = await this.senders.sms(r, out, budget.cost);
+            if (res.status === "verzonden" || res.status === "gesimuleerd") budget = { ...budget, spent: budget.spent + budget.cost };
+          }
+        } else res = { status: "verzonden" };
+      } catch (e) {
+        res = { status: "mislukt", reason: String((e as Error)?.message ?? e).slice(0, 200) };
+      }
+      await mark(res);
+      // Lukte het niet? Probeer meteen het volgende kanaal uit de voorkeur.
+      if ((res.status === "mislukt" || res.status === "overgeslagen") && d.channel !== "inapp" && d.dedupe_key) {
+        const avail = { email: this.senders.emailAvailable, sms: smsAllowed(budget) };
+        const chans = usableChannels(r, avail);
+        const next = chans[chans.indexOf(d.channel as Channel) + 1] ?? (chans.indexOf(d.channel as Channel) < 0 ? chans[0] : undefined);
+        if (next && next !== d.channel) {
+          const base = d.dedupe_key.slice(0, d.dedupe_key.lastIndexOf(":"));
+          await this.svc("svc_insert_notifications", { p_rows: [{
+            user_id: r.id, kind: d.kind, title: d.title, body: d.body, url: d.url, channel: next,
+            request_id: d.request_id, booking_id: d.booking_id, escalation_step: d.escalation_step,
+            reason: `terugval na ${d.channel}`, dedupe_key: `${base}:${next}`,
+          }] });
+          await this.sendDue(now);
+          return;
+        }
+      }
+    }
+  }
+
+  async processEvents(now = new Date()) {
+    for (let round = 0; round < 10; round++) {
+      const events = await this.svc<{ id: number; type: string; payload: Json }[]>("svc_claim_events", { p_limit: 50 });
+      if (!events.length) break;
+      for (const e of events) {
+        try { await this.handle(e.type, e.payload, now); }
+        catch (err) { console.error("event mislukt", e.type, err); }
+      }
+    }
+  }
+
+  /** Periodiek werk: outbox, herinneringen, feedbackvragen en spoedmeldingen. */
+  async tick(now = new Date()) {
+    await this.processEvents(now);
+    const w = await this.svc<Json>("svc_cron_work", { p_now: now.toISOString() });
+    const names: Record<string, string> = w.names ?? {};
+    for (const b of w.reminders ?? []) {
+      await this.notify([b.parent_id], msg.herinnering(b.date, b.start_time, b.end_time, names[b.sitter_id]),
+        { bookingId: b.id, dedupe: `herinnering:${b.id}` }, now);
+      await this.notify([b.sitter_id], msg.herinnering(b.date, b.start_time, b.end_time, names[b.parent_id]),
+        { bookingId: b.id, dedupe: `herinnering:${b.id}` }, now);
+    }
+    for (const b of w.feedback ?? []) {
+      await this.notify([b.parent_id], msg.feedback(names[b.sitter_id]), { bookingId: b.id, dedupe: `feedback:${b.id}` }, now);
+    }
+    await this.sendDue(now);
+  }
+
+  private async handle(type: string, p: Json, now: Date) {
+    switch (type) {
+      case "request_created": {
+        const ctx = await this.svc<Json>("svc_matching_context", { p_request: p.request_id });
+        if (!ctx?.request) return;
+        const r = ctx.request;
+        const req: MatchRequest = {
+          id: r.id, household_id: r.household_id, start_time: r.start_time, end_time: r.end_time,
+          budget_per_hour: r.budget_per_hour == null ? null : Number(r.budget_per_hour),
+          allow_over_budget: r.allow_over_budget, min_sitter_age: r.min_sitter_age,
+        };
+        const occ: Occurrence[] = (ctx.occurrences ?? []).map((o: Json) => ({ id: o.id, date: o.date }));
+        const cands: Candidate[] = (ctx.candidates ?? []).map((c: Json) => ({ ...c, hourly_rate: Number(c.hourly_rate) }));
+        const matches = matchRequest(req, occ, cands);
+        await this.svc("svc_save_matches", { p_request: r.id, p_matches: matches });
+        const parent = (await this.recipients([r.parent_id])).get(r.parent_id);
+        const rr = { ...r, parent_first_name: parent?.first_name };
+        for (const m of matches) {
+          await this.notify([m.sitter_id], msg.nieuwVerzoek(rr, m.fit_occurrence_ids.length, m.total_count), {
+            urgent: r.is_urgent, escalateAfterMinutes: r.escalate_after_minutes, requestId: r.id,
+            dedupe: `nieuw:${r.id}`,
+          }, now);
+        }
+        return;
+      }
+      case "response_given": {
+        if (p.answer !== "interesse") return;
+        const ctx = await this.svc<Json>("svc_booking_context", { p_request: p.request_id, p_booking: null });
+        const r = ctx.request;
+        await this.notify([r.parent_id], msg.nieuweReactie(r, ctx.names[p.sitter_id]), {
+          urgent: r.is_urgent, requestId: r.id, dedupe: `reactie:${r.id}:${p.sitter_id}`,
+        }, now);
+        return;
+      }
+      case "booking_proposed": {
+        const ctx = await this.svc<Json>("svc_booking_context", { p_request: p.request_id, p_booking: null });
+        const r = ctx.request;
+        const mine = (ctx.bookings as Json[]).filter((b) => b.sitter_id === p.sitter_id && b.status === "voorgesteld");
+        const sitter = (await this.recipients([p.sitter_id])).get(p.sitter_id);
+        const stamp = mine.map((b) => b.id).sort().join(",").slice(0, 80);
+        await this.notify([p.sitter_id], msg.gekozen(r, mine.length), {
+          urgent: r.is_urgent, escalateAfterMinutes: r.escalate_after_minutes, requestId: r.id,
+          dedupe: `gekozen:${stamp}`,
+        }, now);
+        if (sitter?.guardian_ids.length) {
+          await this.notify(sitter.guardian_ids, msg.gekozenKopie(r, sitter.first_name), {
+            requestId: r.id, dedupe: `kopie_gekozen:${stamp}`,
+          }, now);
+        }
+        return;
+      }
+      case "booking_confirmed": {
+        const ctx = await this.svc<Json>("svc_booking_context", { p_request: p.request_id, p_booking: null });
+        const r = ctx.request;
+        const sitter = (await this.recipients([p.sitter_id])).get(p.sitter_id);
+        const stamp = (ctx.bookings as Json[]).filter((b) => b.sitter_id === p.sitter_id && b.status === "bevestigd")
+          .map((b) => b.id).sort().join(",").slice(0, 80);
+        await this.notify([r.parent_id], msg.bevestigd(r, ctx.names[p.sitter_id]), {
+          urgent: r.is_urgent, requestId: r.id, dedupe: `bevestigd:${stamp}`,
+        }, now);
+        if (sitter?.guardian_ids.length) {
+          await this.notify(sitter.guardian_ids, msg.bevestigdKopie(r, sitter.first_name), {
+            requestId: r.id, dedupe: `kopie_bevestigd:${stamp}`,
+          }, now);
+        }
+        if (r.status === "ingevuld") {
+          const others = (ctx.interested as string[]).filter((id) => id !== p.sitter_id);
+          await this.notify(others, msg.alIngevuld(r), { requestId: r.id, dedupe: `ingevuld:${r.id}` }, now);
+        }
+        return;
+      }
+      case "proposal_declined": {
+        const ctx = await this.svc<Json>("svc_booking_context", { p_request: p.request_id, p_booking: null });
+        const r = ctx.request;
+        await this.notify([r.parent_id], msg.voorstelAfgewezen(r, ctx.names[p.sitter_id]), {
+          urgent: r.is_urgent, requestId: r.id, dedupe: `afgewezen:${r.id}:${p.sitter_id}:${Date.now()}`,
+        }, now);
+        return;
+      }
+      case "booking_cancelled": {
+        const ctx = await this.svc<Json>("svc_booking_context", { p_request: null, p_booking: p.booking_id });
+        const r = ctx.request, b = ctx.booking;
+        if (!b) return;
+        const sitter = (await this.recipients([b.sitter_id])).get(b.sitter_id);
+        const parties = [b.parent_id, b.sitter_id, ...(sitter?.guardian_ids ?? [])].filter((id) => id !== p.by);
+        const soon = dayNumber(b.date) - dayNumber(todayLocal(now)) <= 1;
+        await this.notify(parties, msg.geannuleerd(r, b.date, ctx.names[p.by] ?? "Iemand", b.cancel_reason ?? ""), {
+          urgent: soon, bookingId: b.id, dedupe: `geannuleerd:${b.id}`,
+        }, now);
+        return;
+      }
+      case "minor_registered": {
+        const kids = await this.recipients([p.minor_id]);
+        await this.notify([p.guardian_id], msg.goedkeuringNodig(kids.get(p.minor_id)?.first_name ?? "Je kind"), {
+          dedupe: `goedkeuring:${p.minor_id}`,
+        }, now);
+        return;
+      }
+      case "report_created": {
+        const b = await this.budget();
+        await this.notify(b.admins, msg.meldingBeheer(), { dedupe: `melding:${now.getTime()}` }, now);
+        return;
+      }
+    }
+  }
+}

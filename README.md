@@ -1,36 +1,92 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Oppassen in de Boefjeswijk
 
-## Getting Started
+Besloten, installeerbare buurtapp (PWA) voor de Bouvy Wijk in Muiden. Ouders die een oppas zoeken en buren die willen oppassen (volwassenen én tieners) vinden elkaar hier. Non-profit: geen commissie, geen betalingen in de app. Na een bevestigde match zien beide kanten elkaars naam, telefoon en e-mail.
 
-First, run the development server:
+**Stack:** Next.js 16 (App Router) + TypeScript + Tailwind 4 · Supabase (Postgres, magic link, RLS) · Web Push · Resend · Twilio (achter feature flag) · Vercel.
+
+## Meteen proberen: demo-modus
+
+Zonder Supabase-gegevens draait de app in **demo-modus**: precies dezelfde database (zelfde SQL, zelfde RLS) draait met [PGlite](https://pglite.dev) in je browser, met verzonnen buren. Er gaan geen echte berichten de deur uit; meldingen verschijnen in de app en staan bij *Meldingen*.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev        # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Op Vercel zonder environment-variabelen krijg je dezelfde demo, dus je kunt hem ook op je telefoon openen. In de demo kies je wie je bent (Marieke is beheerder). Onder *Beheer → Demo* kun je de tijd vooruitspoelen om de spoedregel, herinneringen en feedbackvragen te zien. De eerste keer laden duurt een paar seconden (de database wordt dan opgebouwd).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Seed-data: 5 ouders (Marieke, Joost, Fatima, Sanne, Pieter), 6 oppassers (Lotte 15 en Daan 16 met gekoppelde ouder, Noor 21, Ahmed 34, Ingrid 67, Ruben 19). Lotte is goedgekeurd door Sanne; Daan wacht nog op goedkeuring door Pieter. De straatnamen zijn **voorbeelden**: vervang ze in *Beheer → Straten*. Uitnodiging om de aanmelding te proberen: `/uitnodiging/demo-uitnodiging`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Tests
 
-## Learn More
+```bash
+npm test
+```
 
-To learn more about Next.js, take a look at the following resources:
+60 tests:
+- `tests/matching.test.ts`: beschikbaarheid (ook over middernacht), vaste niet-momenten, vakanties, dubbele boekingen, budget en "boven budget", minimale leeftijd, eindtijden tieners (doordeweeks/weekend), wekelijkse reeksen.
+- `tests/notify.test.ts`: stille uren 22:30–07:30, spoed, nooit naar minderjarigen 's nachts, volgorde van kanalen, spoedregel, sms-maandlimiet.
+- `tests/rls.test.ts`: contactgegevens en huisnummer pas leesbaar na een **bevestigde** boeking (niet na een voorstel), ook voor de gekoppelde ouder van een tiener; anon ziet niets; de beheerder ziet geen nummers; geen directe schrijfrechten; `svc_`-functies niet aanroepbaar door gebruikers.
+- `tests/flow.test.ts`: de hele flow met meldingen, inclusief "al ingevuld", kopie aan de ouder van een tiener, annuleren, herinnering, feedbackvraag, sms-limiet, aanmelden, exporteren en verwijderen.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+De tests draaien het echte migratiebestand in PGlite, met een klein shim-bestand dat Supabase nabootst (`auth.uid()`, rollen en dezelfde standaardrechten als een nieuw Supabase-project).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Zo zit het in elkaar
 
-## Deploy on Vercel
+- `supabase/migrations/0001_schema.sql`: tabellen, RLS-policies en alle RPC-functies. Clients schrijven alleen via functies die zelf controleren wie wat mag. Privégegevens staan in aparte tabellen (`user_private`, `user_address`, `user_birthdate`) met hun eigen RLS; zo is "pas na bevestiging" een databaseregel en geen UI-regel.
+- **Outbox:** elke actie die iemand moet bereiken zet een rij in `events`. De server (met de service-sleutel) verwerkt die: matching, meldingen plannen en versturen. Zo kan een client niets "laten versturen" dat niet in de database is gebeurd.
+- `src/lib/domain/matching.ts`: de matching (pure functies).
+- `src/lib/domain/notify.ts` + `src/lib/engine/engine.ts`: kanalen in volgorde van voorkeur, stille uren, spoedregel (volgend kanaal na N minuten zonder reactie, vervalt bij een reactie), terugval als een kanaal mislukt, sms-limiet.
+- `/api/process`: verwerkt de outbox direct na een actie. `/api/cron`: elke 5 minuten (spoedregel, herinnering de avond van tevoren vanaf 19:00, feedbackvraag na afloop).
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Keuzes die ik heb gemaakt (makkelijk aan te passen):
+- "Kopie van elke uitnodiging en bevestiging" aan de ouder van een tiener = wanneer de tiener **gekozen** wordt en wanneer die **bevestigt** (niet bij elk nieuw verzoek; dat zou veel meldingen geven).
+- Vrijdag- en zaterdagavond tellen als weekend voor de eindtijd van tieners.
+- Spoed staat automatisch aan als het verzoek binnen 24 uur begint; de ouder kan het uitzetten.
+- Het adres wordt gedeeld zodra de oppas bevestigt (de ouder heeft de oppas zelf gekozen).
+- De beheerder ziet geen telefoon, e-mail of huisnummer van leden.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Live zetten (alles gratis)
+
+1. **Supabase** (gratis plan): maak een project in een EU-regio (bv. Frankfurt). Open de SQL-editor en voer `supabase/migrations/0001_schema.sql` uit. Wil je testdata: daarna `supabase/seed.sql` (alleen voor een testproject).
+2. Maak jezelf beheerder: log één keer in via een uitnodiging en voer dan uit:
+   `update profiles set is_admin = true where id = (select id from auth.users where email = 'jij@…');`
+   (De allereerste uitnodiging maak je met `insert into invites(label) values ('Mijn huishouden') returning token;` en open je via `/uitnodiging/<token>`.)
+3. **Auth:** Supabase → Authentication → URL configuration: zet *Site URL* op je app-adres en voeg `https://<jouw-app>/auth/callback` toe aan de redirect-URL's. Voor betrouwbare magic links: stel bij Authentication → SMTP je Resend-gegevens in (de ingebouwde mailer van Supabase is alleen voor testen en heeft een lage limiet).
+4. **Vercel** (Hobby): importeer de GitHub-repo, vul de variabelen uit `.env.example` in, deploy.
+5. **Push:** `npx web-push generate-vapid-keys` en zet de sleutels in Vercel.
+6. **Cron:** zet in Supabase de extensies `pg_cron` en `pg_net` aan en voer `supabase/cron.sql` uit (met je eigen URL en `CRON_SECRET`). Vercel Hobby staat maar één cron per dag toe; daarom via Supabase. Dit houdt ook het gratis project actief (anders pauzeert het na 7 dagen zonder verkeer).
+7. **Sms (later):** maak een Twilio-account, zet `SMS_ENABLED=true` en de Twilio-variabelen, en zet in de app *Beheer → Sms* aan met een maandlimiet in euro's.
+
+### Environment-variabelen
+
+Zie `.env.example`. Kort: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (alleen server), `APP_URL`, `CRON_SECRET`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `RESEND_API_KEY`, `EMAIL_FROM`, `SMS_ENABLED`, `SMS_PROVIDER`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`, `NEXT_PUBLIC_DEMO_MODE`, `NEXT_PUBLIC_FEATURE_BIJDRAGE`, `NEXT_PUBLIC_BIJDRAGE_URL`, `NEXT_PUBLIC_BIJDRAGE_TEKST`.
+
+## Kosten per maand (schatting, december 2026)
+
+Voor een wijk van zo'n 50–150 huishoudens:
+
+| Dienst | Plan | Kosten | Grens die ertoe doet |
+| --- | --- | --- | --- |
+| Supabase | Free | € 0 | 500 MB database (ruim genoeg), pauzeert na 7 dagen zonder verkeer (de cron voorkomt dat) |
+| Vercel | Hobby | € 0 | Officieel voor niet-commercieel gebruik; 1 cron per dag (wij gebruiken Supabase cron) |
+| Resend | Free | € 0 | 3.000 e-mails per maand, 100 per dag |
+| Web Push | – | € 0 | Gratis via de browsers |
+| Twilio sms | Pay as you go | ca. € 0,10–0,11 per sms naar NL | Daarom uit, en met een maandlimiet (standaard € 10) |
+| Domeinnaam | optioneel | ca. € 1 per maand | `*.vercel.app` is gratis |
+
+**Totaal: € 0** zolang sms uit staat. Met sms aan: maximaal je ingestelde limiet. Push en e-mail zijn de standaard; sms is het vangnet.
+
+## Verdienmodel (staat uit)
+
+De app is en blijft zonder commissie en zonder betalingen in de app. Wil je je uren ooit terugverdienen, dan zijn dit soepele opties die passen bij een buurtapp:
+
+1. **Vrijwillige bijdrage na de eerste oppas** (ingebouwd, staat uit). Na de eerste bevestigde oppas van een gezin vraagt de app één keer vriendelijk om een kleine bijdrage via een externe betaallink (Tikkie of bunq.me). Aanzetten: `NEXT_PUBLIC_FEATURE_BIJDRAGE=true` en `NEXT_PUBLIC_BIJDRAGE_URL=<jouw link>`. Er gaat geen geld door de app.
+2. **Oppastegoed voor de beheerder.** Bijvoorbeeld: elk huishouden dat de app gebruikt, past één keer per jaar gratis op bij de beheerder. Dat kan zonder code, als huisregel.
+3. **Jaarlijkse buurtbijdrage** (bv. € 5 per huishouden per jaar) via de buurtvereniging, voor sms-kosten en een domeinnaam.
+
+Let op: zodra je er geld aan verdient, is Vercel Hobby officieel niet meer toegestaan. Gratis alternatieven die dat wel toestaan: Netlify (gratis plan) of Cloudflare (Workers/Pages, gratis plan). De app is een standaard Next.js-app en draait daar ook.
+
+## Nog niet in versie 1
+
+Betalen, chatten in de app, openbare sterren, een kaart, andere wijken.

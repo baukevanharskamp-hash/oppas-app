@@ -1,0 +1,48 @@
+export type Channel = "push" | "email" | "sms";
+
+export interface Me {
+  id: string; first_name: string; street_id: string; street: string; household_id: string;
+  is_parent: boolean; is_sitter: boolean; is_admin: boolean; status: "pending" | "active" | "paused";
+  photo_url: string | null; contact_channels: Channel[];
+  last_name: string; phone: string; email: string; house_number: string; birthdate: string; age: number;
+  sitter: { experience_tags: string[]; experience_text: string; hourly_rate: number; vog_self_declared: boolean } | null;
+  push_count: number;
+  guardians: { guardian_id: string; first_name: string; approved: boolean; max_end_weekday: string; max_end_weekend: string }[];
+  children: { minor_id: string; first_name: string; status: string; approved: boolean; age: number; max_end_weekday: string; max_end_weekend: string }[];
+  settings: { wijk: string; sms_enabled: boolean };
+}
+
+export interface RequestRow {
+  id: string; parent_id: string; kind: "eenmalig" | "wekelijks"; start_date: string; series_end_date: string | null;
+  start_time: string; end_time: string; budget_per_hour: number | null; allow_over_budget: boolean;
+  children_count: number; children_ages: number[]; min_sitter_age: number; note: string; is_urgent: boolean;
+  escalate_after_minutes: number; status: "open" | "ingevuld" | "geannuleerd"; created_at: string;
+  parent_first_name?: string; street?: string;
+}
+
+export interface Occurrence { id: string; request_id: string; date: string; status: "open" | "ingevuld" | "geannuleerd" }
+
+export interface PublicSitter {
+  id: string; first_name: string; street: string; photo_url: string | null; age: number; is_minor: boolean;
+  experience_tags: string[]; experience_text: string; hourly_rate: number; vog_self_declared: boolean;
+}
+
+export interface Person { id: string; first_name: string; street: string; last_name?: string | null; phone?: string | null; email?: string | null; house_number?: string | null; age?: number }
+
+export interface Booking {
+  id: string; status: "voorgesteld" | "bevestigd" | "geannuleerd" | "afgerond"; request_id: string; occurrence_id: string;
+  date: string; start_time: string; end_time: string; children_count: number; children_ages: number[]; note: string;
+  role: "ouder" | "oppas" | "meekijker"; has_feedback: boolean; parent: Person; sitter: Person;
+  sitter_guardians: { first_name: string; last_name: string | null; phone: string | null; email: string | null }[];
+  cancel_reason: string | null;
+}
+
+export interface NotificationRow {
+  id: string; kind: string; channel: string; title: string; body: string; url: string; status: string;
+  reason: string; created_at: string; scheduled_for: string; sent_at: string | null;
+}
+
+export const TAGS: Record<string, string> = {
+  babys: "Baby's", peuters: "Peuters", schoolkinderen: "Schoolkinderen", huiswerk: "Huiswerkhulp",
+  sport: "Buitenspelen & sport", ehbo: "Kinder-EHBO", koken: "Kan koken", zwemdiploma: "Zwemdiploma",
+};

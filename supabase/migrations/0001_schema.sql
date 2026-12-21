@@ -1,0 +1,1376 @@
+-- Oppassen in de Boefjeswijk: schema, Row Level Security en RPC-functies.
+-- Draai dit in de Supabase SQL-editor (of met `supabase db push`).
+--
+-- Uitgangspunten
+-- * Elke tabel heeft RLS aan. Clients schrijven alleen via RPC-functies die
+--   zelf controleren wie wat mag (security definer).
+-- * Leesfuncties die privégegevens raken zijn security invoker, zodat de
+--   RLS-policies de echte grens zijn: telefoon, e-mail, achternaam en
+--   huisnummer komen alleen terug bij een bevestigde boeking.
+-- * Achtergrondwerk (matching, meldingen) gebeurt via een outbox-tabel die de
+--   server met de service_role-sleutel verwerkt.
+
+
+-- ---------------------------------------------------------------- tabellen
+
+create table public.app_settings (
+  id boolean primary key default true check (id),
+  wijk_name text not null default 'Boefjeswijk',
+  sms_enabled boolean not null default false,
+  sms_monthly_limit_eur numeric(8,2) not null default 10,
+  sms_cost_eur numeric(6,3) not null default 0.09,
+  reminder_hour int not null default 19 check (reminder_hour between 12 and 22)
+);
+insert into public.app_settings default values;
+
+create table public.streets (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  active boolean not null default true
+);
+
+create table public.households (
+  id uuid primary key default gen_random_uuid(),
+  label text not null default '',
+  created_at timestamptz not null default now()
+);
+
+create table public.invites (
+  id uuid primary key default gen_random_uuid(),
+  token text not null unique default replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''),
+  household_id uuid references public.households(id) on delete cascade,
+  label text not null default '',
+  for_minor boolean not null default false,
+  guardian_id uuid,
+  created_by uuid,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null default now() + interval '30 days',
+  used_at timestamptz,
+  used_by uuid
+);
+
+create table public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  household_id uuid not null references public.households(id),
+  first_name text not null check (length(first_name) between 1 and 40),
+  street_id uuid not null references public.streets(id),
+  is_parent boolean not null default false,
+  is_sitter boolean not null default false,
+  is_admin boolean not null default false,
+  status text not null default 'active' check (status in ('pending', 'active', 'paused')),
+  photo_url text,
+  contact_channels text[] not null default array['push', 'email', 'sms'],
+  created_at timestamptz not null default now()
+);
+
+-- Contactgegevens: alleen jijzelf, je gekoppelde ouder/kind en je bevestigde boekingspartner.
+create table public.user_private (
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  last_name text not null default '',
+  phone text not null default '',
+  email text not null default ''
+);
+
+-- Huisnummer: jijzelf, je huishouden, en de oppas (+ diens ouder) van een bevestigde boeking.
+create table public.user_address (
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  house_number text not null default ''
+);
+
+-- Geboortedatum: alleen jijzelf en je gekoppelde ouder. Anderen zien alleen de leeftijd.
+create table public.user_birthdate (
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  birthdate date not null
+);
+
+create table public.guardian_links (
+  id uuid primary key default gen_random_uuid(),
+  minor_id uuid not null references public.profiles(id) on delete cascade,
+  guardian_id uuid not null references public.profiles(id) on delete cascade,
+  approved_at timestamptz,
+  max_end_weekday time not null default '21:00',
+  max_end_weekend time not null default '23:00',
+  unique (minor_id, guardian_id)
+);
+
+create table public.sitter_profiles (
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  experience_tags text[] not null default '{}',
+  experience_text text not null default '',
+  hourly_rate numeric(5,2) not null default 0 check (hourly_rate >= 0 and hourly_rate < 100),
+  vog_self_declared boolean not null default false
+);
+
+create table public.availability_rules (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  weekday int not null check (weekday between 1 and 7), -- 1 = maandag (ISO)
+  start_time time not null,
+  end_time time not null, -- eindtijd <= begintijd betekent: tot na middernacht
+  kind text not null check (kind in ('beschikbaar', 'niet_beschikbaar'))
+);
+
+create table public.availability_exceptions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  start_date date not null,
+  end_date date not null,
+  reason text not null default '',
+  check (end_date >= start_date)
+);
+
+create table public.requests (
+  id uuid primary key default gen_random_uuid(),
+  parent_id uuid not null references public.profiles(id) on delete cascade,
+  household_id uuid not null references public.households(id) on delete cascade,
+  kind text not null check (kind in ('eenmalig', 'wekelijks')),
+  start_date date not null,
+  series_end_date date,
+  start_time time not null,
+  end_time time not null,
+  budget_per_hour numeric(5,2),
+  allow_over_budget boolean not null default false,
+  children_count int not null default 1 check (children_count between 1 and 8),
+  children_ages int[] not null default '{}',
+  min_sitter_age int not null default 12 check (min_sitter_age between 12 and 99),
+  note text not null default '',
+  is_urgent boolean not null default false,
+  escalate_after_minutes int not null default 60 check (escalate_after_minutes between 5 and 1440),
+  status text not null default 'open' check (status in ('open', 'ingevuld', 'geannuleerd')),
+  created_at timestamptz not null default now(),
+  check (kind = 'eenmalig' or series_end_date is not null)
+);
+
+create table public.request_occurrences (
+  id uuid primary key default gen_random_uuid(),
+  request_id uuid not null references public.requests(id) on delete cascade,
+  date date not null,
+  status text not null default 'open' check (status in ('open', 'ingevuld', 'geannuleerd')),
+  unique (request_id, date)
+);
+
+-- Resultaat van de matching (door de server geschreven).
+create table public.request_matches (
+  request_id uuid not null references public.requests(id) on delete cascade,
+  sitter_id uuid not null references public.profiles(id) on delete cascade,
+  fit_occurrence_ids uuid[] not null default '{}',
+  total_count int not null,
+  over_budget boolean not null default false,
+  notified_at timestamptz,
+  primary key (request_id, sitter_id)
+);
+
+create table public.responses (
+  id uuid primary key default gen_random_uuid(),
+  request_id uuid not null references public.requests(id) on delete cascade,
+  occurrence_id uuid references public.request_occurrences(id) on delete cascade, -- null = hele reeks
+  sitter_id uuid not null references public.profiles(id) on delete cascade,
+  answer text not null check (answer in ('interesse', 'afgewezen')),
+  created_at timestamptz not null default now()
+);
+create unique index responses_unique on public.responses
+  (request_id, sitter_id, coalesce(occurrence_id, '00000000-0000-0000-0000-000000000000'));
+
+create table public.bookings (
+  id uuid primary key default gen_random_uuid(),
+  request_id uuid not null references public.requests(id) on delete cascade,
+  occurrence_id uuid not null references public.request_occurrences(id) on delete cascade,
+  parent_id uuid not null references public.profiles(id) on delete cascade,
+  sitter_id uuid not null references public.profiles(id) on delete cascade,
+  status text not null default 'voorgesteld'
+    check (status in ('voorgesteld', 'bevestigd', 'geannuleerd', 'afgerond')),
+  proposed_at timestamptz not null default now(),
+  confirmed_at timestamptz,
+  cancelled_at timestamptz,
+  cancelled_by uuid,
+  cancel_reason text,
+  reminder_sent_at timestamptz,
+  feedback_asked_at timestamptz
+);
+create unique index bookings_one_active_per_occurrence on public.bookings (occurrence_id)
+  where status in ('voorgesteld', 'bevestigd', 'afgerond');
+
+create table public.private_feedback (
+  id uuid primary key default gen_random_uuid(),
+  booking_id uuid not null unique references public.bookings(id) on delete cascade,
+  parent_id uuid not null references public.profiles(id) on delete cascade,
+  sitter_id uuid not null references public.profiles(id) on delete cascade,
+  would_ask_again boolean not null,
+  comment text not null default '',
+  created_at timestamptz not null default now()
+);
+
+create table public.reports (
+  id uuid primary key default gen_random_uuid(),
+  reporter_id uuid references public.profiles(id) on delete set null,
+  target_user_id uuid references public.profiles(id) on delete set null,
+  booking_id uuid references public.bookings(id) on delete set null,
+  reason text not null check (length(reason) between 3 and 2000),
+  created_at timestamptz not null default now(),
+  handled_at timestamptz
+);
+
+create table public.notification_log (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  kind text not null,
+  channel text not null check (channel in ('push', 'email', 'sms', 'inapp')),
+  title text not null,
+  body text not null,
+  url text not null default '/',
+  status text not null default 'gepland'
+    check (status in ('gepland', 'verzonden', 'gesimuleerd', 'overgeslagen', 'mislukt')),
+  reason text not null default '',
+  request_id uuid references public.requests(id) on delete cascade,
+  booking_id uuid references public.bookings(id) on delete cascade,
+  scheduled_for timestamptz not null default now(),
+  escalation_step int not null default 0,
+  cost_eur numeric(6,3) not null default 0,
+  dedupe_key text unique,
+  created_at timestamptz not null default now(),
+  sent_at timestamptz
+);
+create index notification_log_due on public.notification_log (scheduled_for) where status = 'gepland';
+
+create table public.push_subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  endpoint text not null unique,
+  p256dh text not null,
+  auth text not null,
+  created_at timestamptz not null default now()
+);
+
+-- Outbox: elke actie die iemand moet bereiken zet hier een event neer.
+create table public.events (
+  id bigint generated always as identity primary key,
+  type text not null,
+  payload jsonb not null default '{}',
+  created_at timestamptz not null default now(),
+  processed_at timestamptz
+);
+
+-- ---------------------------------------------------------------- helpers
+
+create or replace function public.is_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from profiles where id = auth.uid() and is_admin and status = 'active')
+$$;
+
+create or replace function public.is_active_member() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from profiles where id = auth.uid() and status = 'active')
+$$;
+
+-- Is de ingelogde gebruiker een gekoppelde ouder/verzorger van dit kind?
+create or replace function public.is_guardian_of(p_minor uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from guardian_links where minor_id = p_minor and guardian_id = auth.uid())
+$$;
+
+-- De kern van de privacy: contactgegevens van p_target zijn alleen zichtbaar
+-- voor jezelf, je gekoppelde ouder/kind, of als er een bevestigde (of afgeronde)
+-- boeking is tussen jullie. De gekoppelde ouder van een tiener-oppas telt mee.
+create or replace function public.can_see_contact(p_target uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select auth.uid() is not null and (
+    p_target = auth.uid()
+    or exists (select 1 from guardian_links g
+               where (g.minor_id = p_target and g.guardian_id = auth.uid())
+                  or (g.minor_id = auth.uid() and g.guardian_id = p_target))
+    or exists (
+      select 1 from bookings b
+      where b.status in ('bevestigd', 'afgerond')
+        and (
+          (b.parent_id = auth.uid() and b.sitter_id = p_target)
+          or (b.sitter_id = auth.uid() and b.parent_id = p_target)
+          or (b.parent_id = p_target and exists (
+                select 1 from guardian_links g
+                where g.minor_id = b.sitter_id and g.guardian_id = auth.uid() and g.approved_at is not null))
+          or (b.parent_id = auth.uid() and exists (
+                select 1 from guardian_links g
+                where g.minor_id = b.sitter_id and g.guardian_id = p_target and g.approved_at is not null))
+        )
+    )
+  )
+$$;
+
+-- Het huisnummer van een ouder gaat alleen naar de oppas (en diens gekoppelde ouder)
+-- van een bevestigde boeking. Huisgenoten zien elkaars huisnummer ook.
+create or replace function public.can_see_address(p_target uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select auth.uid() is not null and (
+    p_target = auth.uid()
+    or exists (select 1 from profiles a, profiles b
+               where a.id = auth.uid() and b.id = p_target and a.household_id = b.household_id)
+    or exists (
+      select 1 from bookings b
+      where b.status in ('bevestigd', 'afgerond') and b.parent_id = p_target
+        and (b.sitter_id = auth.uid() or exists (
+              select 1 from guardian_links g
+              where g.minor_id = b.sitter_id and g.guardian_id = auth.uid() and g.approved_at is not null))
+    )
+  )
+$$;
+
+create or replace function public.member_age(p_user uuid, p_on date default current_date) returns int
+language sql stable security definer set search_path = public as $$
+  select extract(year from age(p_on, birthdate))::int from user_birthdate where user_id = p_user
+$$;
+
+create or replace function public.require_member() returns uuid
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not is_active_member() then
+    raise exception 'Je account is (nog) niet actief.' using errcode = '42501';
+  end if;
+  return auth.uid();
+end $$;
+
+-- ---------------------------------------------------------------- RLS
+
+alter table public.app_settings enable row level security;
+alter table public.streets enable row level security;
+alter table public.households enable row level security;
+alter table public.invites enable row level security;
+alter table public.profiles enable row level security;
+alter table public.user_private enable row level security;
+alter table public.user_address enable row level security;
+alter table public.user_birthdate enable row level security;
+alter table public.guardian_links enable row level security;
+alter table public.sitter_profiles enable row level security;
+alter table public.availability_rules enable row level security;
+alter table public.availability_exceptions enable row level security;
+alter table public.requests enable row level security;
+alter table public.request_occurrences enable row level security;
+alter table public.request_matches enable row level security;
+alter table public.responses enable row level security;
+alter table public.bookings enable row level security;
+alter table public.private_feedback enable row level security;
+alter table public.reports enable row level security;
+alter table public.notification_log enable row level security;
+alter table public.push_subscriptions enable row level security;
+alter table public.events enable row level security;
+
+-- Niemand leest of schrijft rechtstreeks behalve via onderstaande policies.
+revoke all on all tables in schema public from anon;
+revoke insert, update, delete, truncate on all tables in schema public from authenticated;
+
+create policy settings_read on public.app_settings for select to authenticated using (true);
+create policy streets_read on public.streets for select to authenticated using (true);
+create policy households_read on public.households for select to authenticated
+  using (id in (select household_id from profiles where id = auth.uid()) or is_admin());
+create policy invites_read on public.invites for select to authenticated
+  using (is_admin() or created_by = auth.uid());
+
+-- Profielen: actieve leden zien elkaars actieve profiel (voornaam, straat, rol).
+create policy profiles_read on public.profiles for select to authenticated using (
+  id = auth.uid()
+  or is_admin()
+  or is_guardian_of(id)
+  or (status = 'active' and is_active_member())
+);
+
+create policy private_read on public.user_private for select to authenticated
+  using (can_see_contact(user_id));
+create policy address_read on public.user_address for select to authenticated
+  using (can_see_address(user_id));
+create policy birthdate_read on public.user_birthdate for select to authenticated
+  using (user_id = auth.uid() or is_guardian_of(user_id));
+
+create policy guardian_read on public.guardian_links for select to authenticated
+  using (minor_id = auth.uid() or guardian_id = auth.uid() or is_admin());
+
+create policy sitter_profiles_read on public.sitter_profiles for select to authenticated using (
+  user_id = auth.uid() or is_guardian_of(user_id) or is_admin()
+  or (is_active_member() and exists (select 1 from profiles p where p.id = user_id and p.status = 'active'))
+);
+
+create policy rules_read on public.availability_rules for select to authenticated
+  using (user_id = auth.uid() or is_guardian_of(user_id));
+create policy exceptions_read on public.availability_exceptions for select to authenticated
+  using (user_id = auth.uid() or is_guardian_of(user_id));
+
+create or replace function public.can_see_request(p_request uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from requests r where r.id = p_request and (
+      r.parent_id = auth.uid()
+      or r.household_id in (select household_id from profiles where id = auth.uid())
+      or exists (select 1 from request_matches m where m.request_id = r.id
+                 and (m.sitter_id = auth.uid() or is_guardian_of(m.sitter_id)))
+      or exists (select 1 from bookings b where b.request_id = r.id
+                 and (b.sitter_id = auth.uid() or is_guardian_of(b.sitter_id)))
+  )) or is_admin()
+$$;
+
+create policy requests_read on public.requests for select to authenticated using (can_see_request(id));
+create policy occurrences_read on public.request_occurrences for select to authenticated
+  using (can_see_request(request_id));
+create policy matches_read on public.request_matches for select to authenticated using (
+  sitter_id = auth.uid() or is_guardian_of(sitter_id)
+  or exists (select 1 from requests r where r.id = request_id and r.parent_id = auth.uid())
+);
+create policy responses_read on public.responses for select to authenticated using (
+  sitter_id = auth.uid() or is_guardian_of(sitter_id)
+  or exists (select 1 from requests r where r.id = request_id and r.parent_id = auth.uid())
+);
+create policy bookings_read on public.bookings for select to authenticated using (
+  parent_id = auth.uid() or sitter_id = auth.uid() or is_guardian_of(sitter_id) or is_admin()
+);
+create policy feedback_read on public.private_feedback for select to authenticated using (is_admin());
+create policy reports_read on public.reports for select to authenticated
+  using (is_admin() or reporter_id = auth.uid());
+create policy notifications_read on public.notification_log for select to authenticated
+  using (user_id = auth.uid() or is_admin());
+create policy push_read on public.push_subscriptions for select to authenticated
+  using (user_id = auth.uid());
+-- events: geen policy = onzichtbaar voor clients.
+revoke all on public.events from authenticated;
+
+-- ---------------------------------------------------------------- tijd-hulpjes
+
+-- Begin en eind van een datum+tijdvak in Nederlandse tijd. Eindtijd <= begintijd = volgende dag.
+create or replace function public.slot_range(p_date date, p_start time, p_end time) returns tstzrange
+language sql immutable as $$
+  select tstzrange(
+    (p_date + p_start) at time zone 'Europe/Amsterdam',
+    (case when p_end <= p_start then p_date + 1 else p_date end + p_end) at time zone 'Europe/Amsterdam',
+    '[)')
+$$;
+
+create or replace function public.emit(p_type text, p_payload jsonb) returns void
+language sql security definer set search_path = public as $$
+  insert into events(type, payload) values (p_type, p_payload)
+$$;
+
+-- ---------------------------------------------------------------- onboarding
+
+-- Mag zonder inloggen: controleert een uitnodiging en geeft de straten terug.
+create or replace function public.check_invite(p_token text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare v invites;
+begin
+  select * into v from invites where token = p_token;
+  if v.id is null or v.used_at is not null or v.expires_at < now() then
+    return jsonb_build_object('valid', false);
+  end if;
+  return jsonb_build_object(
+    'valid', true,
+    'label', v.label,
+    'for_minor', v.for_minor,
+    'wijk', (select wijk_name from app_settings),
+    'guardian_first_name', (select first_name from profiles where id = v.guardian_id),
+    'streets', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'name', name) order by name)
+                         from streets where active), '[]'::jsonb));
+end $$;
+
+create or replace function public.accept_invite(
+  p_token text, p_first_name text, p_last_name text, p_birthdate date,
+  p_phone text, p_email text, p_street_id uuid, p_house_number text,
+  p_is_parent boolean, p_is_sitter boolean
+) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v invites;
+  v_uid uuid := auth.uid();
+  v_household uuid;
+  v_age int;
+  v_status text := 'active';
+begin
+  if v_uid is null then raise exception 'Log eerst in.'; end if;
+  if exists (select 1 from profiles where id = v_uid) then raise exception 'Je hebt al een account.'; end if;
+  select * into v from invites where token = p_token for update;
+  if v.id is null or v.used_at is not null or v.expires_at < now() then
+    raise exception 'Deze uitnodiging is niet (meer) geldig.';
+  end if;
+  if not exists (select 1 from streets where id = p_street_id and active) then
+    raise exception 'Kies een straat uit de lijst.';
+  end if;
+  v_age := extract(year from age(current_date, p_birthdate))::int;
+  if v_age < 12 then raise exception 'Je moet minstens 12 jaar zijn.'; end if;
+  if v_age < 18 then
+    if not v.for_minor or v.guardian_id is null then
+      raise exception 'Tieners (12–17) melden zich aan via een uitnodiging van hun ouder/verzorger.';
+    end if;
+    v_status := 'pending';
+    p_is_parent := false;
+    p_is_sitter := true;
+  end if;
+  if not (p_is_parent or p_is_sitter) then raise exception 'Kies minstens één rol.'; end if;
+
+  v_household := v.household_id;
+  if v_household is null then
+    insert into households(label) values (v.label) returning id into v_household;
+  end if;
+
+  insert into profiles(id, household_id, first_name, street_id, is_parent, is_sitter, status)
+    values (v_uid, v_household, trim(p_first_name), p_street_id, p_is_parent, p_is_sitter, v_status);
+  insert into user_private(user_id, last_name, phone, email)
+    values (v_uid, trim(coalesce(p_last_name, '')), trim(coalesce(p_phone, '')), trim(coalesce(p_email, '')));
+  insert into user_address(user_id, house_number) values (v_uid, trim(coalesce(p_house_number, '')));
+  insert into user_birthdate(user_id, birthdate) values (v_uid, p_birthdate);
+  if p_is_sitter then insert into sitter_profiles(user_id) values (v_uid); end if;
+  if v_age < 18 then
+    insert into guardian_links(minor_id, guardian_id) values (v_uid, v.guardian_id);
+    perform emit('minor_registered', jsonb_build_object('minor_id', v_uid, 'guardian_id', v.guardian_id));
+  end if;
+  update invites set used_at = now(), used_by = v_uid where id = v.id;
+  return jsonb_build_object('id', v_uid, 'status', v_status);
+end $$;
+
+-- Een lid maakt een uitnodiging voor iemand uit het eigen huishouden (partner of tiener).
+create or replace function public.create_household_invite(p_label text, p_for_minor boolean) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_uid uuid := require_member(); v invites;
+begin
+  if (select count(*) from invites where created_by = v_uid and used_at is null and expires_at > now()) >= 5 then
+    raise exception 'Je hebt al 5 openstaande uitnodigingen.';
+  end if;
+  insert into invites(household_id, label, for_minor, guardian_id, created_by)
+    values ((select household_id from profiles where id = v_uid), coalesce(p_label, ''), p_for_minor,
+            case when p_for_minor then v_uid end, v_uid)
+    returning * into v;
+  return jsonb_build_object('token', v.token, 'expires_at', v.expires_at);
+end $$;
+
+-- ---------------------------------------------------------------- eigen profiel
+
+create or replace function public.get_me() returns jsonb
+language plpgsql stable security invoker set search_path = public as $$
+declare v_uid uuid := auth.uid();
+begin
+  if v_uid is null or not exists (select 1 from profiles where id = v_uid) then return null; end if;
+  return (
+    select jsonb_build_object(
+      'id', p.id, 'first_name', p.first_name, 'street_id', p.street_id, 'street', s.name,
+      'household_id', p.household_id,
+      'is_parent', p.is_parent, 'is_sitter', p.is_sitter, 'is_admin', p.is_admin, 'status', p.status,
+      'photo_url', p.photo_url, 'contact_channels', to_jsonb(p.contact_channels),
+      'last_name', up.last_name, 'phone', up.phone, 'email', up.email,
+      'house_number', ua.house_number, 'birthdate', ub.birthdate,
+      'age', extract(year from age(current_date, ub.birthdate))::int,
+      'sitter', (select to_jsonb(sp) - 'user_id' from sitter_profiles sp where sp.user_id = p.id),
+      'push_count', (select count(*) from push_subscriptions where user_id = p.id),
+      'guardians', coalesce((select jsonb_agg(jsonb_build_object(
+          'guardian_id', g.guardian_id, 'first_name', gp.first_name, 'approved', g.approved_at is not null,
+          'max_end_weekday', g.max_end_weekday, 'max_end_weekend', g.max_end_weekend))
+        from guardian_links g join profiles gp on gp.id = g.guardian_id where g.minor_id = p.id), '[]'),
+      'children', coalesce((select jsonb_agg(jsonb_build_object(
+          'minor_id', g.minor_id, 'first_name', cp.first_name, 'status', cp.status,
+          'approved', g.approved_at is not null, 'age', member_age(g.minor_id),
+          'max_end_weekday', g.max_end_weekday, 'max_end_weekend', g.max_end_weekend))
+        from guardian_links g join profiles cp on cp.id = g.minor_id where g.guardian_id = p.id), '[]'),
+      'settings', (select jsonb_build_object('wijk', wijk_name, 'sms_enabled', sms_enabled) from app_settings)
+    )
+    from profiles p
+    join streets s on s.id = p.street_id
+    left join user_private up on up.user_id = p.id
+    left join user_address ua on ua.user_id = p.id
+    left join user_birthdate ub on ub.user_id = p.id
+    where p.id = v_uid);
+end $$;
+
+create or replace function public.update_profile(
+  p_first_name text, p_last_name text, p_phone text, p_email text,
+  p_street_id uuid, p_house_number text, p_is_parent boolean, p_is_sitter boolean, p_photo_url text
+) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_uid uuid := auth.uid(); v_minor boolean;
+begin
+  if v_uid is null then raise exception 'Log eerst in.'; end if;
+  v_minor := member_age(v_uid) < 18;
+  if v_minor then p_is_parent := false; p_is_sitter := true; end if;
+  if not (p_is_parent or p_is_sitter) then raise exception 'Kies minstens één rol.'; end if;
+  if not exists (select 1 from streets where id = p_street_id) then raise exception 'Onbekende straat.'; end if;
+  update profiles set first_name = trim(p_first_name), street_id = p_street_id,
+    is_parent = p_is_parent, is_sitter = p_is_sitter, photo_url = nullif(p_photo_url, '')
+    where id = v_uid;
+  update user_private set last_name = trim(p_last_name), phone = trim(p_phone), email = trim(p_email)
+    where user_id = v_uid;
+  update user_address set house_number = trim(p_house_number) where user_id = v_uid;
+  if p_is_sitter then insert into sitter_profiles(user_id) values (v_uid) on conflict do nothing; end if;
+end $$;
+
+create or replace function public.save_sitter_profile(
+  p_tags text[], p_text text, p_rate numeric, p_vog boolean
+) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_uid uuid := auth.uid();
+begin
+  if v_uid is null then raise exception 'Log eerst in.'; end if;
+  insert into sitter_profiles(user_id, experience_tags, experience_text, hourly_rate, vog_self_declared)
+    values (v_uid, coalesce(p_tags, '{}'), coalesce(p_text, ''), coalesce(p_rate, 0),
+            coalesce(p_vog, false) and coalesce(member_age(v_uid), 0) >= 18)
+  on conflict (user_id) do update set experience_tags = excluded.experience_tags,
+    experience_text = excluded.experience_text, hourly_rate = excluded.hourly_rate,
+    vog_self_declared = excluded.vog_self_declared;
+end $$;
+
+create or replace function public.set_contact_channels(p_channels text[]) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'Log eerst in.'; end if;
+  if exists (select 1 from unnest(p_channels) c where c not in ('push', 'email', 'sms'))
+     or cardinality(p_channels) = 0 then
+    raise exception 'Ongeldige kanalen.';
+  end if;
+  update profiles set contact_channels = p_channels where id = auth.uid();
+end $$;
+
+create or replace function public.save_push_subscription(p_endpoint text, p_p256dh text, p_auth text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'Log eerst in.'; end if;
+  insert into push_subscriptions(user_id, endpoint, p256dh, auth) values (auth.uid(), p_endpoint, p_p256dh, p_auth)
+  on conflict (endpoint) do update set user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth;
+end $$;
+
+create or replace function public.delete_push_subscription(p_endpoint text) returns void
+language sql security definer set search_path = public as $$
+  delete from push_subscriptions where endpoint = p_endpoint and user_id = auth.uid()
+$$;
+
+create or replace function public.list_streets() returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name) order by name), '[]') from streets where active
+$$;
+
+-- ---------------------------------------------------------------- beschikbaarheid
+
+create or replace function public.get_availability(p_user uuid default null) returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select jsonb_build_object(
+    'rules', coalesce((select jsonb_agg(to_jsonb(r) order by weekday, start_time) from availability_rules r
+                       where user_id = coalesce(p_user, auth.uid())), '[]'),
+    'exceptions', coalesce((select jsonb_agg(to_jsonb(e) order by start_date) from availability_exceptions e
+                            where user_id = coalesce(p_user, auth.uid()) and end_date >= current_date), '[]'))
+$$;
+
+-- Vervangt alle regels van één soort in één keer (weekrooster opslaan).
+create or replace function public.set_availability(p_kind text, p_rules jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_uid uuid := auth.uid(); r jsonb;
+begin
+  if v_uid is null then raise exception 'Log eerst in.'; end if;
+  if p_kind not in ('beschikbaar', 'niet_beschikbaar') then raise exception 'Ongeldig soort.'; end if;
+  delete from availability_rules where user_id = v_uid and kind = p_kind;
+  for r in select * from jsonb_array_elements(coalesce(p_rules, '[]')) loop
+    insert into availability_rules(user_id, weekday, start_time, end_time, kind)
+      values (v_uid, (r->>'weekday')::int, (r->>'start_time')::time, (r->>'end_time')::time, p_kind);
+  end loop;
+end $$;
+
+create or replace function public.add_exception(p_start date, p_end date, p_reason text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'Log eerst in.'; end if;
+  insert into availability_exceptions(user_id, start_date, end_date, reason)
+    values (auth.uid(), p_start, p_end, coalesce(p_reason, ''));
+end $$;
+
+create or replace function public.delete_exception(p_id uuid) returns void
+language sql security definer set search_path = public as $$
+  delete from availability_exceptions where id = p_id and user_id = auth.uid()
+$$;
+
+-- ---------------------------------------------------------------- verzoeken
+
+create or replace function public.create_request(
+  p_kind text, p_start_date date, p_series_end_date date, p_start_time time, p_end_time time,
+  p_budget numeric, p_allow_over_budget boolean, p_children_count int, p_children_ages int[],
+  p_min_age int, p_note text, p_is_urgent boolean, p_escalate_after int
+) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare v_uid uuid := require_member(); v_id uuid; d date; v_n int := 0;
+begin
+  if not (select is_parent from profiles where id = v_uid) then
+    raise exception 'Alleen ouders kunnen een oppas vragen.';
+  end if;
+  if p_start_date < current_date then raise exception 'Kies een datum vanaf vandaag.'; end if;
+  if p_start_time = p_end_time then raise exception 'Begin- en eindtijd zijn gelijk.'; end if;
+  if p_kind = 'wekelijks' and (p_series_end_date is null or p_series_end_date < p_start_date
+                               or p_series_end_date > p_start_date + 182) then
+    raise exception 'Een wekelijkse reeks duurt maximaal een half jaar.';
+  end if;
+  insert into requests(parent_id, household_id, kind, start_date, series_end_date, start_time, end_time,
+      budget_per_hour, allow_over_budget, children_count, children_ages, min_sitter_age, note,
+      is_urgent, escalate_after_minutes)
+    values (v_uid, (select household_id from profiles where id = v_uid), p_kind, p_start_date,
+      case when p_kind = 'wekelijks' then p_series_end_date end, p_start_time, p_end_time,
+      p_budget, coalesce(p_allow_over_budget, false), coalesce(p_children_count, 1),
+      coalesce(p_children_ages, '{}'), greatest(12, coalesce(p_min_age, 12)), coalesce(p_note, ''),
+      coalesce(p_is_urgent, false), coalesce(p_escalate_after, 60))
+    returning id into v_id;
+  d := p_start_date;
+  loop
+    insert into request_occurrences(request_id, date) values (v_id, d);
+    v_n := v_n + 1;
+    exit when p_kind = 'eenmalig';
+    d := d + 7;
+    exit when d > p_series_end_date;
+  end loop;
+  perform emit('request_created', jsonb_build_object('request_id', v_id));
+  return v_id;
+end $$;
+
+create or replace function public.cancel_request(p_request uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare b record;
+begin
+  if not exists (select 1 from requests where id = p_request and parent_id = auth.uid()) then
+    raise exception 'Niet jouw verzoek.';
+  end if;
+  update requests set status = 'geannuleerd' where id = p_request;
+  update request_occurrences set status = 'geannuleerd' where request_id = p_request and status <> 'geannuleerd';
+  for b in update bookings set status = 'geannuleerd', cancelled_at = now(), cancelled_by = auth.uid(),
+             cancel_reason = 'Verzoek ingetrokken'
+           where request_id = p_request and status in ('voorgesteld', 'bevestigd') returning id loop
+    perform emit('booking_cancelled', jsonb_build_object('booking_id', b.id, 'by', auth.uid()));
+  end loop;
+  update notification_log set status = 'overgeslagen', reason = 'verzoek ingetrokken'
+    where request_id = p_request and status = 'gepland';
+end $$;
+
+create or replace function public.cancel_occurrence(p_occurrence uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_req uuid; b record;
+begin
+  select o.request_id into v_req from request_occurrences o join requests r on r.id = o.request_id
+    where o.id = p_occurrence and r.parent_id = auth.uid();
+  if v_req is null then raise exception 'Niet jouw verzoek.'; end if;
+  update request_occurrences set status = 'geannuleerd' where id = p_occurrence;
+  for b in update bookings set status = 'geannuleerd', cancelled_at = now(), cancelled_by = auth.uid(),
+             cancel_reason = 'Datum vervallen'
+           where occurrence_id = p_occurrence and status in ('voorgesteld', 'bevestigd') returning id loop
+    perform emit('booking_cancelled', jsonb_build_object('booking_id', b.id, 'by', auth.uid()));
+  end loop;
+  perform refresh_request_status(v_req);
+end $$;
+
+create or replace function public.refresh_request_status(p_request uuid) returns void
+language sql security definer set search_path = public as $$
+  update requests r set status = case
+      when not exists (select 1 from request_occurrences o where o.request_id = r.id and o.status <> 'geannuleerd')
+        then 'geannuleerd'
+      when not exists (select 1 from request_occurrences o where o.request_id = r.id and o.status = 'open')
+        then 'ingevuld'
+      else 'open' end
+  where r.id = p_request and r.status <> 'geannuleerd'
+$$;
+
+-- Openbaar oppasprofiel zoals andere leden het zien (geen achternaam, geen contact).
+create or replace function public.public_sitter(p_user uuid) returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select jsonb_build_object(
+    'id', p.id, 'first_name', p.first_name, 'street', s.name, 'photo_url', p.photo_url,
+    'age', member_age(p.id), 'is_minor', member_age(p.id) < 18,
+    'experience_tags', to_jsonb(sp.experience_tags), 'experience_text', sp.experience_text,
+    'hourly_rate', sp.hourly_rate, 'vog_self_declared', sp.vog_self_declared)
+  from profiles p join streets s on s.id = p.street_id
+  left join sitter_profiles sp on sp.user_id = p.id
+  where p.id = p_user
+$$;
+
+create or replace function public.list_sitters() returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select coalesce(jsonb_agg(public_sitter(p.id) order by p.first_name), '[]')
+  from profiles p where p.is_sitter and p.status = 'active' and p.id <> auth.uid()
+$$;
+
+-- Alles wat de ouder over één verzoek moet zien, of wat de oppas mag zien.
+create or replace function public.get_request(p_request uuid) returns jsonb
+language plpgsql stable security invoker set search_path = public as $$
+declare v_uid uuid := auth.uid(); r requests; v_is_owner boolean;
+begin
+  select * into r from requests where id = p_request; -- RLS bepaalt of je hem ziet
+  if r.id is null then return null; end if;
+  v_is_owner := r.parent_id = v_uid;
+  return jsonb_build_object(
+    'request', to_jsonb(r) || jsonb_build_object(
+        'parent_first_name', (select first_name from profiles where id = r.parent_id),
+        'street', (select s.name from profiles p join streets s on s.id = p.street_id where p.id = r.parent_id)),
+    'is_owner', v_is_owner,
+    'occurrences', coalesce((select jsonb_agg(to_jsonb(o) order by o.date)
+                             from request_occurrences o where o.request_id = r.id), '[]'),
+    'my_match', (select to_jsonb(m) from request_matches m where m.request_id = r.id and m.sitter_id = v_uid),
+    'my_responses', coalesce((select jsonb_agg(to_jsonb(x)) from responses x
+                              where x.request_id = r.id and x.sitter_id = v_uid), '[]'),
+    'my_bookings', coalesce((select jsonb_agg(to_jsonb(b)) from bookings b
+                             where b.request_id = r.id and b.sitter_id = v_uid), '[]'),
+    'responses', case when v_is_owner then coalesce((
+        select jsonb_agg(jsonb_build_object(
+          'sitter', public_sitter(x.sitter_id),
+          'answer', x.answer, 'occurrence_id', x.occurrence_id, 'created_at', x.created_at,
+          'fit_occurrence_ids', to_jsonb(m.fit_occurrence_ids), 'total_count', m.total_count,
+          'over_budget', m.over_budget) order by x.created_at)
+        from responses x left join request_matches m on m.request_id = x.request_id and m.sitter_id = x.sitter_id
+        where x.request_id = r.id), '[]') end,
+    'matched_count', case when v_is_owner then (select count(*) from request_matches where request_id = r.id) end,
+    'bookings', case when v_is_owner then coalesce((
+        select jsonb_agg(to_jsonb(b) || jsonb_build_object('sitter_first_name', sp.first_name) order by b.proposed_at)
+        from bookings b join profiles sp on sp.id = b.sitter_id where b.request_id = r.id), '[]') end);
+end $$;
+
+create or replace function public.my_requests() returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select coalesce(jsonb_agg(to_jsonb(r) || jsonb_build_object(
+      'occurrences', (select jsonb_agg(to_jsonb(o) order by o.date) from request_occurrences o where o.request_id = r.id),
+      'interest_count', (select count(distinct sitter_id) from responses x where x.request_id = r.id and x.answer = 'interesse'),
+      'matched_count', (select count(*) from request_matches m where m.request_id = r.id))
+    order by r.start_date desc, r.start_time), '[]')
+  from requests r where r.parent_id = auth.uid()
+$$;
+
+-- Verzoeken waarvoor ik (als oppas) een melding kreeg.
+create or replace function public.sitter_inbox() returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'request', to_jsonb(r) || jsonb_build_object(
+          'parent_first_name', pp.first_name, 'street', s.name),
+      'fit_count', cardinality(m.fit_occurrence_ids), 'total_count', m.total_count, 'over_budget', m.over_budget,
+      'my_answer', (select x.answer from responses x where x.request_id = r.id and x.sitter_id = auth.uid()
+                    order by x.created_at desc limit 1),
+      'proposed', exists (select 1 from bookings b where b.request_id = r.id and b.sitter_id = auth.uid()
+                          and b.status = 'voorgesteld'))
+    order by r.start_date, r.start_time), '[]')
+  from request_matches m
+  join requests r on r.id = m.request_id
+  join profiles pp on pp.id = r.parent_id
+  join streets s on s.id = pp.street_id
+  where m.sitter_id = auth.uid() and r.status = 'open'
+    and exists (select 1 from request_occurrences o where o.request_id = r.id and o.status = 'open' and o.date >= current_date)
+$$;
+
+create or replace function public.respond(p_request uuid, p_answer text, p_occurrence_ids uuid[]) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_uid uuid := require_member(); v_occ uuid;
+begin
+  if p_answer not in ('interesse', 'afgewezen') then raise exception 'Ongeldig antwoord.'; end if;
+  if not exists (select 1 from request_matches where request_id = p_request and sitter_id = v_uid) then
+    raise exception 'Dit verzoek is niet voor jou.';
+  end if;
+  if (select status from requests where id = p_request) <> 'open' then
+    raise exception 'Dit verzoek is al ingevuld.';
+  end if;
+  delete from responses where request_id = p_request and sitter_id = v_uid;
+  if p_occurrence_ids is null or cardinality(p_occurrence_ids) = 0 or p_answer = 'afgewezen' then
+    insert into responses(request_id, sitter_id, answer) values (p_request, v_uid, p_answer);
+  else
+    foreach v_occ in array p_occurrence_ids loop
+      if exists (select 1 from request_occurrences where id = v_occ and request_id = p_request) then
+        insert into responses(request_id, occurrence_id, sitter_id, answer) values (p_request, v_occ, v_uid, p_answer);
+      end if;
+    end loop;
+  end if;
+  -- Reactie gegeven: geplande spoedmeldingen voor deze oppas vervallen.
+  update notification_log set status = 'overgeslagen', reason = 'al gereageerd'
+    where request_id = p_request and user_id = v_uid and status = 'gepland';
+  perform emit('response_given', jsonb_build_object('request_id', p_request, 'sitter_id', v_uid, 'answer', p_answer));
+end $$;
+
+-- Ouder kiest een oppas. Zonder p_occurrence_ids: alle open datums waarop de oppas kan.
+create or replace function public.choose_sitter(p_request uuid, p_sitter uuid, p_occurrence_ids uuid[]) returns int
+language plpgsql security definer set search_path = public as $$
+declare v_uid uuid := require_member(); r requests; o record; v_n int := 0;
+begin
+  select * into r from requests where id = p_request;
+  if r.parent_id is distinct from v_uid then raise exception 'Niet jouw verzoek.'; end if;
+  if r.status <> 'open' then raise exception 'Dit verzoek staat niet meer open.'; end if;
+  for o in
+    select oc.id from request_occurrences oc
+    join request_matches m on m.request_id = oc.request_id and m.sitter_id = p_sitter
+    where oc.request_id = p_request and oc.status = 'open' and oc.date >= current_date
+      and oc.id = any(m.fit_occurrence_ids)
+      and (p_occurrence_ids is null or oc.id = any(p_occurrence_ids))
+      and exists (select 1 from responses x where x.request_id = p_request and x.sitter_id = p_sitter
+                  and x.answer = 'interesse' and (x.occurrence_id is null or x.occurrence_id = oc.id))
+      and not exists (select 1 from bookings b where b.occurrence_id = oc.id
+                      and b.status in ('voorgesteld', 'bevestigd', 'afgerond'))
+  loop
+    insert into bookings(request_id, occurrence_id, parent_id, sitter_id) values (p_request, o.id, v_uid, p_sitter);
+    v_n := v_n + 1;
+  end loop;
+  if v_n = 0 then raise exception 'Er is geen datum die je aan deze oppas kunt voorstellen.'; end if;
+  perform emit('booking_proposed', jsonb_build_object('request_id', p_request, 'sitter_id', p_sitter));
+  return v_n;
+end $$;
+
+-- Oppas bevestigt alle voorgestelde datums van een verzoek.
+create or replace function public.confirm_bookings(p_request uuid) returns int
+language plpgsql security definer set search_path = public as $$
+declare v_uid uuid := require_member(); b record; v_n int := 0;
+begin
+  for b in select bk.*, o.date, r.start_time, r.end_time from bookings bk
+           join request_occurrences o on o.id = bk.occurrence_id
+           join requests r on r.id = bk.request_id
+           where bk.request_id = p_request and bk.sitter_id = v_uid and bk.status = 'voorgesteld'
+  loop
+    if exists (
+      select 1 from bookings x join request_occurrences xo on xo.id = x.occurrence_id
+      join requests xr on xr.id = x.request_id
+      where x.sitter_id = v_uid and x.status = 'bevestigd' and x.id <> b.id
+        and slot_range(xo.date, xr.start_time, xr.end_time) && slot_range(b.date, b.start_time, b.end_time)
+    ) then
+      update bookings set status = 'geannuleerd', cancelled_at = now(), cancelled_by = v_uid,
+        cancel_reason = 'Oppas had al een afspraak op dit moment' where id = b.id;
+      continue;
+    end if;
+    update bookings set status = 'bevestigd', confirmed_at = now() where id = b.id;
+    update request_occurrences set status = 'ingevuld' where id = b.occurrence_id;
+    v_n := v_n + 1;
+  end loop;
+  perform refresh_request_status(p_request);
+  if v_n > 0 then
+    perform emit('booking_confirmed', jsonb_build_object('request_id', p_request, 'sitter_id', v_uid));
+  end if;
+  return v_n;
+end $$;
+
+create or replace function public.decline_proposal(p_request uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_uid uuid := auth.uid();
+begin
+  update bookings set status = 'geannuleerd', cancelled_at = now(), cancelled_by = v_uid,
+    cancel_reason = 'Oppas kan toch niet'
+    where request_id = p_request and sitter_id = v_uid and status = 'voorgesteld';
+  update responses set answer = 'afgewezen' where request_id = p_request and sitter_id = v_uid;
+  perform emit('proposal_declined', jsonb_build_object('request_id', p_request, 'sitter_id', v_uid));
+end $$;
+
+-- Annuleren mag door de ouder, de oppas, of de gekoppelde ouder van een tiener-oppas.
+create or replace function public.cancel_booking(p_booking uuid, p_reason text) returns void
+language plpgsql security definer set search_path = public as $$
+declare b bookings;
+begin
+  select * into b from bookings where id = p_booking;
+  if b.id is null or not (b.parent_id = auth.uid() or b.sitter_id = auth.uid() or is_guardian_of(b.sitter_id)) then
+    raise exception 'Je mag deze afspraak niet annuleren.';
+  end if;
+  if b.status not in ('voorgesteld', 'bevestigd') then raise exception 'Deze afspraak loopt niet meer.'; end if;
+  update bookings set status = 'geannuleerd', cancelled_at = now(), cancelled_by = auth.uid(),
+    cancel_reason = coalesce(p_reason, '') where id = p_booking;
+  update request_occurrences set status = 'open' where id = b.occurrence_id and status = 'ingevuld';
+  perform refresh_request_status(b.request_id);
+  perform emit('booking_cancelled', jsonb_build_object('booking_id', p_booking, 'by', auth.uid()));
+end $$;
+
+-- Of de ingelogde ouder al feedback gaf (de feedback zelf is alleen voor de beheerder).
+create or replace function public.feedback_given(p_booking uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from private_feedback where booking_id = p_booking and parent_id = auth.uid())
+$$;
+
+-- Mijn afspraken. Security invoker: contactgegevens komen uit user_private/user_address
+-- en zijn dus alleen gevuld als de RLS dat toestaat (bevestigde boeking).
+create or replace function public.my_bookings() returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'id', b.id, 'status', b.status, 'request_id', b.request_id, 'occurrence_id', b.occurrence_id,
+      'date', o.date, 'start_time', r.start_time, 'end_time', r.end_time,
+      'children_count', r.children_count, 'children_ages', to_jsonb(r.children_ages), 'note', r.note,
+      'role', case when b.parent_id = auth.uid() then 'ouder' when b.sitter_id = auth.uid() then 'oppas' else 'meekijker' end,
+      'has_feedback', feedback_given(b.id),
+      'parent', jsonb_build_object('id', pp.id, 'first_name', pp.first_name, 'street', ps.name,
+                  'last_name', ppr.last_name, 'phone', ppr.phone, 'email', ppr.email,
+                  'house_number', ppa.house_number),
+      'sitter', jsonb_build_object('id', sp.id, 'first_name', sp.first_name, 'street', ss.name,
+                  'age', member_age(sp.id), 'last_name', spr.last_name, 'phone', spr.phone, 'email', spr.email),
+      'sitter_guardians', (select coalesce(jsonb_agg(jsonb_build_object('first_name', gp.first_name,
+                              'last_name', gpr.last_name, 'phone', gpr.phone, 'email', gpr.email)), '[]')
+                           from guardian_links g join profiles gp on gp.id = g.guardian_id
+                           left join user_private gpr on gpr.user_id = g.guardian_id
+                           where g.minor_id = b.sitter_id),
+      'cancel_reason', b.cancel_reason)
+    order by o.date, r.start_time), '[]')
+  from bookings b
+  join request_occurrences o on o.id = b.occurrence_id
+  join requests r on r.id = b.request_id
+  join profiles pp on pp.id = b.parent_id join streets ps on ps.id = pp.street_id
+  join profiles sp on sp.id = b.sitter_id join streets ss on ss.id = sp.street_id
+  left join user_private ppr on ppr.user_id = b.parent_id
+  left join user_address ppa on ppa.user_id = b.parent_id
+  left join user_private spr on spr.user_id = b.sitter_id
+  where b.parent_id = auth.uid() or b.sitter_id = auth.uid() or is_guardian_of(b.sitter_id)
+$$;
+
+create or replace function public.give_feedback(p_booking uuid, p_again boolean, p_comment text) returns void
+language plpgsql security definer set search_path = public as $$
+declare b bookings;
+begin
+  select * into b from bookings where id = p_booking and parent_id = auth.uid() and status in ('bevestigd', 'afgerond');
+  if b.id is null then raise exception 'Geen afspraak van jou.'; end if;
+  insert into private_feedback(booking_id, parent_id, sitter_id, would_ask_again, comment)
+    values (b.id, b.parent_id, b.sitter_id, p_again, coalesce(p_comment, ''))
+  on conflict (booking_id) do update set would_ask_again = excluded.would_ask_again, comment = excluded.comment;
+end $$;
+
+create or replace function public.report(p_target uuid, p_booking uuid, p_reason text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'Log eerst in.'; end if;
+  insert into reports(reporter_id, target_user_id, booking_id, reason) values (auth.uid(), p_target, p_booking, p_reason);
+  perform emit('report_created', jsonb_build_object('target', p_target));
+end $$;
+
+-- ---------------------------------------------------------------- ouders van tieners
+
+create or replace function public.guardian_set(p_minor uuid, p_approve boolean, p_max_weekday time, p_max_weekend time)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not is_guardian_of(p_minor) then raise exception 'Je bent niet gekoppeld aan dit kind.'; end if;
+  update guardian_links set max_end_weekday = p_max_weekday, max_end_weekend = p_max_weekend,
+    approved_at = case when p_approve then coalesce(approved_at, now()) else null end
+    where minor_id = p_minor and guardian_id = auth.uid();
+  update profiles set status = case
+      when status = 'paused' then 'paused'
+      when exists (select 1 from guardian_links where minor_id = p_minor and approved_at is not null) then 'active'
+      else 'pending' end
+    where id = p_minor;
+end $$;
+
+-- ---------------------------------------------------------------- meldingen / privacy
+
+create or replace function public.my_notifications() returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select coalesce(jsonb_agg(to_jsonb(n) order by n.created_at desc), '[]')
+  from (select * from notification_log where user_id = auth.uid() order by created_at desc limit 100) n
+$$;
+
+create or replace function public.export_my_data() returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select jsonb_build_object(
+    'export_gemaakt', now(),
+    'profiel', get_me(),
+    'beschikbaarheid', get_availability(null),
+    'verzoeken', my_requests(),
+    'afspraken', my_bookings(),
+    'reacties', (select coalesce(jsonb_agg(to_jsonb(x)), '[]') from responses x where sitter_id = auth.uid()),
+    'meldingen', my_notifications(),
+    'mijn_meldingen_aan_beheer', (select coalesce(jsonb_agg(to_jsonb(r)), '[]') from reports r where reporter_id = auth.uid()))
+$$;
+
+-- Verwijdert alle gegevens. De server verwijdert daarna ook het inlog-account (auth.users),
+-- waardoor alles via "on delete cascade" weg is. Deze functie doet het deel in public.
+create or replace function public.delete_my_account() returns void
+language plpgsql security definer set search_path = public as $$
+declare v_uid uuid := auth.uid(); b record;
+begin
+  if v_uid is null then raise exception 'Log eerst in.'; end if;
+  for b in update bookings set status = 'geannuleerd', cancelled_at = now(), cancel_reason = 'Account verwijderd'
+           where (parent_id = v_uid or sitter_id = v_uid) and status in ('voorgesteld', 'bevestigd') returning id, occurrence_id, request_id loop
+    update request_occurrences set status = 'open' where id = b.occurrence_id and status = 'ingevuld';
+  end loop;
+  delete from reports where reporter_id = v_uid;
+  delete from profiles where id = v_uid; -- cascade: privégegevens, regels, verzoeken, boekingen, logs
+  delete from households h where not exists (select 1 from profiles p where p.household_id = h.id)
+    and not exists (select 1 from invites i where i.household_id = h.id and i.used_at is null);
+end $$;
+
+-- ---------------------------------------------------------------- beheer
+
+create or replace function public.require_admin() returns void
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not is_admin() then raise exception 'Alleen voor de beheerder.' using errcode = '42501'; end if;
+end $$;
+
+create or replace function public.admin_overview() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform require_admin();
+  return jsonb_build_object(
+    'settings', (select to_jsonb(s) from app_settings s),
+    'streets', coalesce((select jsonb_agg(to_jsonb(s) order by name) from streets s), '[]'),
+    'invites', coalesce((select jsonb_agg(jsonb_build_object('id', i.id, 'token', i.token, 'label', i.label,
+        'for_minor', i.for_minor, 'created_at', i.created_at, 'expires_at', i.expires_at, 'used_at', i.used_at,
+        'used_by_name', (select first_name from profiles where id = i.used_by)) order by i.created_at desc)
+        from invites i), '[]'),
+    -- Beheer ziet voornaam, straat, rol en status. Geen telefoon, e-mail of huisnummer.
+    'members', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'first_name', p.first_name,
+        'street', s.name, 'is_parent', p.is_parent, 'is_sitter', p.is_sitter, 'is_admin', p.is_admin,
+        'status', p.status, 'age', member_age(p.id), 'household', h.label,
+        'guardian_approved', (select bool_or(approved_at is not null) from guardian_links where minor_id = p.id))
+        order by p.status <> 'pending', p.first_name)
+        from profiles p join streets s on s.id = p.street_id join households h on h.id = p.household_id), '[]'),
+    'reports', coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'reason', r.reason, 'created_at', r.created_at,
+        'handled_at', r.handled_at, 'reporter', (select first_name from profiles where id = r.reporter_id),
+        'target', (select first_name from profiles where id = r.target_user_id), 'target_id', r.target_user_id,
+        'booking_id', r.booking_id) order by r.created_at desc) from reports r), '[]'),
+    'feedback', coalesce((select jsonb_agg(jsonb_build_object('sitter', (select first_name from profiles where id = f.sitter_id),
+        'parent', (select first_name from profiles where id = f.parent_id), 'would_ask_again', f.would_ask_again,
+        'comment', f.comment, 'created_at', f.created_at) order by f.created_at desc) from private_feedback f), '[]'),
+    'notifications', jsonb_build_object(
+        'last_7_days', coalesce((select jsonb_object_agg(k, c) from (
+            select channel || ':' || status as k, count(*) as c from notification_log
+            where created_at > now() - interval '7 days' group by 1) x), '{}'),
+        'recent', coalesce((select jsonb_agg(x) from (
+            select n.created_at, n.channel, n.status, n.kind, n.reason, p.first_name
+            from notification_log n join profiles p on p.id = n.user_id
+            order by n.created_at desc limit 30) x), '[]')),
+    'sms', jsonb_build_object(
+        'spent_this_month', sms_spent_this_month(),
+        'count_this_month', (select count(*) from notification_log where channel = 'sms'
+            and status in ('verzonden', 'gesimuleerd') and sent_at >= date_trunc('month', now()))));
+end $$;
+
+create or replace function public.sms_spent_this_month() returns numeric
+language sql stable security definer set search_path = public as $$
+  select coalesce(sum(cost_eur), 0) from notification_log
+  where channel = 'sms' and status in ('verzonden', 'gesimuleerd')
+    and sent_at >= date_trunc('month', now() at time zone 'Europe/Amsterdam') at time zone 'Europe/Amsterdam'
+$$;
+
+create or replace function public.admin_create_invite(p_label text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v invites;
+begin
+  perform require_admin();
+  insert into invites(label, created_by) values (coalesce(p_label, ''), auth.uid()) returning * into v;
+  return jsonb_build_object('token', v.token, 'expires_at', v.expires_at);
+end $$;
+
+create or replace function public.admin_revoke_invite(p_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform require_admin();
+  delete from invites where id = p_id and used_at is null;
+end $$;
+
+create or replace function public.admin_save_street(p_name text, p_active boolean) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform require_admin();
+  insert into streets(name, active) values (trim(p_name), p_active)
+  on conflict (name) do update set active = excluded.active;
+end $$;
+
+create or replace function public.admin_set_status(p_user uuid, p_status text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform require_admin();
+  if p_user = auth.uid() then raise exception 'Je kunt jezelf niet pauzeren.'; end if;
+  if p_status = 'paused' then
+    update profiles set status = 'paused' where id = p_user;
+  elsif p_status = 'active' then
+    update profiles set status = case
+        when member_age(p_user) < 18 and not exists (
+          select 1 from guardian_links where minor_id = p_user and approved_at is not null) then 'pending'
+        else 'active' end
+      where id = p_user;
+  else
+    raise exception 'Ongeldige status.';
+  end if;
+end $$;
+
+create or replace function public.admin_update_settings(
+  p_wijk text, p_sms_enabled boolean, p_limit numeric, p_cost numeric
+) returns void language plpgsql security definer set search_path = public as $$
+begin
+  perform require_admin();
+  update app_settings set wijk_name = coalesce(nullif(trim(p_wijk), ''), wijk_name),
+    sms_enabled = p_sms_enabled, sms_monthly_limit_eur = greatest(0, p_limit), sms_cost_eur = greatest(0, p_cost);
+end $$;
+
+create or replace function public.admin_handle_report(p_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform require_admin();
+  update reports set handled_at = now() where id = p_id;
+end $$;
+
+-- ---------------------------------------------------------------- service (server)
+
+-- Alles wat de matching nodig heeft voor één verzoek.
+create or replace function public.svc_matching_context(p_request uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'request', to_jsonb(r),
+    'occurrences', (select coalesce(jsonb_agg(to_jsonb(o) order by o.date), '[]') from request_occurrences o
+                    where o.request_id = r.id and o.status = 'open'),
+    'candidates', (select coalesce(jsonb_agg(jsonb_build_object(
+        'id', p.id, 'first_name', p.first_name, 'household_id', p.household_id,
+        'birthdate', ub.birthdate, 'hourly_rate', coalesce(sp.hourly_rate, 0),
+        'guardian_approved', exists (select 1 from guardian_links g where g.minor_id = p.id and g.approved_at is not null),
+        'max_end_weekday', (select min(max_end_weekday) from guardian_links g where g.minor_id = p.id and g.approved_at is not null),
+        'max_end_weekend', (select min(max_end_weekend) from guardian_links g where g.minor_id = p.id and g.approved_at is not null),
+        'rules', (select coalesce(jsonb_agg(jsonb_build_object('weekday', a.weekday, 'start_time', a.start_time,
+                    'end_time', a.end_time, 'kind', a.kind)), '[]') from availability_rules a where a.user_id = p.id),
+        'exceptions', (select coalesce(jsonb_agg(jsonb_build_object('start_date', e.start_date, 'end_date', e.end_date)), '[]')
+                       from availability_exceptions e where e.user_id = p.id and e.end_date >= r.start_date - 1),
+        'bookings', (select coalesce(jsonb_agg(jsonb_build_object('date', xo.date, 'start_time', xr.start_time,
+                       'end_time', xr.end_time, 'request_id', xr.id)), '[]')
+                     from bookings x join request_occurrences xo on xo.id = x.occurrence_id
+                     join requests xr on xr.id = x.request_id
+                     where x.sitter_id = p.id and x.status = 'bevestigd'
+                       and xo.date between r.start_date - 1 and coalesce(r.series_end_date, r.start_date) + 1)
+      )), '[]')
+      from profiles p
+      join user_birthdate ub on ub.user_id = p.id
+      left join sitter_profiles sp on sp.user_id = p.id
+      where p.is_sitter and p.status = 'active' and p.household_id <> r.household_id))
+  from requests r where r.id = p_request
+$$;
+
+create or replace function public.svc_save_matches(p_request uuid, p_matches jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+declare m jsonb;
+begin
+  for m in select * from jsonb_array_elements(p_matches) loop
+    insert into request_matches(request_id, sitter_id, fit_occurrence_ids, total_count, over_budget, notified_at)
+      values (p_request, (m->>'sitter_id')::uuid,
+              array(select jsonb_array_elements_text(m->'fit_occurrence_ids'))::uuid[],
+              (m->>'total_count')::int, coalesce((m->>'over_budget')::boolean, false), now())
+    on conflict (request_id, sitter_id) do update set fit_occurrence_ids = excluded.fit_occurrence_ids,
+      total_count = excluded.total_count, over_budget = excluded.over_budget;
+  end loop;
+end $$;
+
+-- Gegevens om iemand te bereiken (alleen voor de server).
+create or replace function public.svc_recipients(p_ids uuid[]) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'id', p.id, 'first_name', p.first_name, 'channels', to_jsonb(p.contact_channels),
+    'email', up.email, 'phone', up.phone, 'is_minor', coalesce(member_age(p.id) < 18, false),
+    'status', p.status,
+    'guardian_ids', (select coalesce(jsonb_agg(guardian_id), '[]') from guardian_links g where g.minor_id = p.id),
+    'push', (select coalesce(jsonb_agg(jsonb_build_object('endpoint', endpoint, 'p256dh', p256dh, 'auth', auth)), '[]')
+             from push_subscriptions s where s.user_id = p.id))), '[]')
+  from profiles p left join user_private up on up.user_id = p.id
+  where p.id = any(p_ids)
+$$;
+
+create or replace function public.svc_claim_events(p_limit int default 50) returns jsonb
+language sql security definer set search_path = public as $$
+  with c as (
+    update events set processed_at = now()
+    where id in (select id from events where processed_at is null order by id limit p_limit for update skip locked)
+    returning *)
+  select coalesce(jsonb_agg(to_jsonb(c) order by id), '[]') from c
+$$;
+
+create or replace function public.svc_booking_context(p_request uuid, p_booking uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'request', (select to_jsonb(r) || jsonb_build_object('parent_first_name', p.first_name)
+                from requests r join profiles p on p.id = r.parent_id
+                where r.id = coalesce(p_request, (select request_id from bookings where id = p_booking))),
+    'booking', (select to_jsonb(b) || jsonb_build_object('date', o.date) from bookings b
+                join request_occurrences o on o.id = b.occurrence_id where b.id = p_booking),
+    'bookings', (select coalesce(jsonb_agg(to_jsonb(b) || jsonb_build_object('date', o.date) order by o.date), '[]')
+                 from bookings b join request_occurrences o on o.id = b.occurrence_id
+                 where b.request_id = coalesce(p_request, (select request_id from bookings where id = p_booking))),
+    'interested', (select coalesce(jsonb_agg(distinct x.sitter_id), '[]') from responses x
+                   where x.request_id = coalesce(p_request, (select request_id from bookings where id = p_booking))
+                     and x.answer = 'interesse'),
+    'names', (select coalesce(jsonb_object_agg(id, first_name), '{}') from profiles))
+$$;
+
+create or replace function public.svc_insert_notifications(p_rows jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v jsonb; v_out jsonb := '[]'; v_id uuid;
+begin
+  for v in select * from jsonb_array_elements(p_rows) loop
+    insert into notification_log(user_id, kind, channel, title, body, url, status, reason, request_id, booking_id,
+                                 scheduled_for, escalation_step, dedupe_key)
+    values ((v->>'user_id')::uuid, v->>'kind', v->>'channel', v->>'title', v->>'body', coalesce(v->>'url', '/'),
+            coalesce(v->>'status', 'gepland'), coalesce(v->>'reason', ''), (v->>'request_id')::uuid,
+            (v->>'booking_id')::uuid, coalesce((v->>'scheduled_for')::timestamptz, now()),
+            coalesce((v->>'escalation_step')::int, 0), v->>'dedupe_key')
+    on conflict (dedupe_key) do nothing
+    returning id into v_id;
+    if v_id is not null then v_out := v_out || to_jsonb(v_id); end if;
+  end loop;
+  return v_out;
+end $$;
+
+-- Geplande meldingen die nu verstuurd moeten worden, met alles wat de server nodig heeft.
+create or replace function public.svc_due_notifications(p_now timestamptz) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(to_jsonb(n) || jsonb_build_object(
+      'responded', exists (select 1 from responses x where x.request_id = n.request_id and x.sitter_id = n.user_id),
+      'request_open', coalesce((select status = 'open' from requests r where r.id = n.request_id), true),
+      'is_urgent', coalesce((select is_urgent from requests r where r.id = n.request_id), false))
+    order by n.scheduled_for), '[]')
+  from notification_log n where n.status = 'gepland' and n.scheduled_for <= p_now
+$$;
+
+create or replace function public.svc_mark_notification(p_id uuid, p_status text, p_reason text, p_cost numeric)
+returns void language sql security definer set search_path = public as $$
+  update notification_log set status = p_status, reason = coalesce(p_reason, ''), cost_eur = coalesce(p_cost, 0),
+    sent_at = case when p_status in ('verzonden', 'gesimuleerd') then now() else sent_at end
+  where id = p_id
+$$;
+
+create or replace function public.svc_sms_budget() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('enabled', sms_enabled, 'limit', sms_monthly_limit_eur, 'cost', sms_cost_eur,
+                            'spent', sms_spent_this_month(), 'reminder_hour', reminder_hour, 'wijk', wijk_name,
+                            'admins', (select coalesce(jsonb_agg(id), '[]') from profiles where is_admin and status = 'active'))
+  from app_settings
+$$;
+
+-- Herinneringen (avond van tevoren) en feedbackvragen (na afloop).
+create or replace function public.svc_cron_work(p_now timestamptz) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_local timestamp := p_now at time zone 'Europe/Amsterdam'; v_hour int; v_rem jsonb; v_fb jsonb;
+begin
+  select reminder_hour into v_hour from app_settings;
+  -- Herinnering: voor afspraken van morgen, vanaf het herinneringsuur vandaag (of later als er nu pas geboekt is).
+  with x as (
+    update bookings b set reminder_sent_at = p_now
+    from request_occurrences o, requests r
+    where o.id = b.occurrence_id and r.id = b.request_id and b.status = 'bevestigd' and b.reminder_sent_at is null
+      and o.date = (v_local::date + 1) and extract(hour from v_local) >= v_hour
+    returning b.id, b.parent_id, b.sitter_id, o.date, r.start_time, r.end_time)
+  select coalesce(jsonb_agg(to_jsonb(x)), '[]') into v_rem from x;
+  -- Afgelopen afspraken afronden en de ouder om privé feedback vragen.
+  with y as (
+    update bookings b set status = 'afgerond', feedback_asked_at = p_now
+    from request_occurrences o, requests r
+    where o.id = b.occurrence_id and r.id = b.request_id and b.status = 'bevestigd'
+      and upper(slot_range(o.date, r.start_time, r.end_time)) <= p_now
+    returning b.id, b.parent_id, b.sitter_id, o.date)
+  select coalesce(jsonb_agg(to_jsonb(y)), '[]') into v_fb from y;
+  return jsonb_build_object('reminders', v_rem, 'feedback', v_fb,
+    'names', (select coalesce(jsonb_object_agg(id, first_name), '{}') from profiles));
+end $$;
+
+create or replace function public.svc_delete_push(p_endpoint text) returns void
+language sql security definer set search_path = public as $$
+  delete from push_subscriptions where endpoint = p_endpoint
+$$;
+
+-- ---------------------------------------------------------------- rechten op functies
+
+revoke execute on all functions in schema public from public, anon, authenticated;
+
+-- Hulpfuncties die in policies gebruikt worden.
+grant execute on function public.is_admin(), public.is_active_member(), public.is_guardian_of(uuid),
+  public.can_see_contact(uuid), public.can_see_address(uuid), public.can_see_request(uuid),
+  public.member_age(uuid, date), public.slot_range(date, time, time), public.feedback_given(uuid) to authenticated;
+
+grant execute on function public.check_invite(text) to anon, authenticated;
+
+grant execute on function
+  public.accept_invite(text, text, text, date, text, text, uuid, text, boolean, boolean),
+  public.create_household_invite(text, boolean),
+  public.get_me(), public.list_streets(), public.update_profile(text, text, text, text, uuid, text, boolean, boolean, text),
+  public.save_sitter_profile(text[], text, numeric, boolean), public.set_contact_channels(text[]),
+  public.save_push_subscription(text, text, text), public.delete_push_subscription(text),
+  public.get_availability(uuid), public.set_availability(text, jsonb),
+  public.add_exception(date, date, text), public.delete_exception(uuid),
+  public.create_request(text, date, date, time, time, numeric, boolean, int, int[], int, text, boolean, int),
+  public.cancel_request(uuid), public.cancel_occurrence(uuid),
+  public.public_sitter(uuid), public.list_sitters(), public.get_request(uuid), public.my_requests(),
+  public.sitter_inbox(), public.respond(uuid, text, uuid[]), public.choose_sitter(uuid, uuid, uuid[]),
+  public.confirm_bookings(uuid), public.decline_proposal(uuid), public.cancel_booking(uuid, text),
+  public.my_bookings(), public.give_feedback(uuid, boolean, text), public.report(uuid, uuid, text),
+  public.guardian_set(uuid, boolean, time, time), public.my_notifications(), public.export_my_data(),
+  public.delete_my_account(),
+  public.admin_overview(), public.admin_create_invite(text), public.admin_revoke_invite(uuid),
+  public.admin_save_street(text, boolean), public.admin_set_status(uuid, text),
+  public.admin_update_settings(text, boolean, numeric, numeric), public.admin_handle_report(uuid)
+to authenticated;
+
+-- De svc_-functies zijn alleen voor de server (service_role).
+grant execute on all functions in schema public to service_role;
