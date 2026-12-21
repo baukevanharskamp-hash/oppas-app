@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useApp } from "@/components/AppProvider";
-import { Centered } from "@/components/Gate";
+import { Centered, LogoMark } from "@/components/Gate";
+import { SignInPanel } from "@/components/SignIn";
 import { Page, Spinner } from "@/components/ui";
 import { enablePush, pushSupport } from "@/components/Push";
 import { errorMessage } from "@/lib/backend/types";
@@ -29,8 +30,7 @@ export default function InvitePage() {
   const [step, setStep] = useState<"rol" | "profiel" | "beschikbaar" | "bereik">("rol");
   const [role, setRole] = useState<{ parent: boolean; sitter: boolean }>({ parent: true, sitter: false });
   const [f, setF] = useState({ first: "", last: "", birth: "", phone: "", email: "", street: "", house: "" });
-  const [email, setEmail] = useState("");
-  const [sent, setSent] = useState(false);
+  const email = (ready && backend?.userEmail?.()) || "";
   const [busy, setBusy] = useState(false);
   const [presets, setPresets] = useState<number[]>([]);
   const [channels, setChannels] = useState<Channel[]>(["push", "email", "sms"]);
@@ -49,19 +49,14 @@ export default function InvitePage() {
   if (me && !onboarded) return <Centered><p className="font-semibold">Je hebt al een account, {me.first_name}.</p><Link href="/" className="btn-primary">Naar de app</Link></Centered>;
   if (!inv.valid && !onboarded) return <Centered><p className="text-4xl">✉️</p><p className="font-semibold">Deze uitnodiging is niet (meer) geldig.</p><p className="text-sm text-ink-soft">Een uitnodiging werkt één keer en 30 dagen lang. Vraag de beheerder of je huisgenoot om een nieuwe.</p></Centered>;
 
-  // Supabase: eerst inloggen met een magic link.
+  // Supabase: eerst inloggen (Google of code per mail); daarna maak je hier je account.
   if (!DEMO && !uid) {
     return (
       <Centered>
-        <h1 className="text-2xl font-extrabold">Welkom bij {APP_NAME}</h1>
-        <p className="text-ink-soft">Je bent uitgenodigd{inv.label ? ` (${inv.label})` : ""}. Vul je e-mailadres in; je krijgt een link om verder te gaan. Geen wachtwoord nodig.</p>
-        {sent ? <p className="card border-mint/30 bg-mint/12">Check je mail en tik op de link. Je komt dan hier terug.</p> : <>
-          <input className="input" type="email" placeholder="jij@voorbeeld.nl" value={email} onChange={(e) => setEmail(e.target.value)} />
-          <button className="btn-primary w-full" disabled={!email.includes("@") || busy} onClick={async () => {
-            setBusy(true);
-            try { await backend.sendMagicLink!(email, `/uitnodiging/${token}`, true); setSent(true); } catch (e) { toast(errorMessage(e), "error"); }
-            setBusy(false);
-          }}>Stuur mij een link</button></>}
+        <LogoMark size={64} />
+        <h1 className="text-[28px] font-extrabold tracking-tight">Welkom bij {APP_NAME}</h1>
+        <p className="text-ink-soft">Je bent uitgenodigd{inv.label ? ` (${inv.label})` : ""}. Log in om je account te maken.</p>
+        <div className="card w-full text-left shadow-float"><SignInPanel next={`/uitnodiging/${token}`} allowCreate /></div>
       </Centered>
     );
   }

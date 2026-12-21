@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ChevronRight, Hourglass, Mail, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, ChevronRight, Hourglass, LogIn, ShieldCheck, Sparkles } from "lucide-react";
 import { APP_NAME, APP_SUBTITLE, DEMO } from "@/lib/config";
 import type { Persona } from "@/lib/backend/types";
 import { useApp } from "./AppProvider";
@@ -17,7 +17,7 @@ export function Gate({ children, allowPending = false }: { children: React.React
     <p className="text-sm text-ink-soft">De demo draait een kleine database in je browser en heeft daarvoor WebAssembly nodig. Die staat hier uit, bijvoorbeeld door de Vergrendelingsmodus op iPhone of een strenge beveiligingsinstelling. Probeer een andere browser, of zet de Vergrendelingsmodus voor deze site uit. De echte app (met Supabase) heeft dit niet nodig.</p></Centered>;
   if (bootError) return <Centered><p className="font-bold">De app kon niet starten.</p><p className="text-sm text-ink-soft">{bootError}</p></Centered>;
   if (!ready) return <Spinner label={DEMO ? "Demo starten… (de eerste keer een paar seconden)" : undefined} />;
-  if (!uid) return DEMO ? <PersonaPicker /> : <Welcome />;
+  if (!uid) return DEMO ? <DemoEntry /> : <Welcome />;
   if (!me) return <Centered><p className="font-bold">Je bent ingelogd, maar hebt nog geen account in de buurtapp.</p>
     <p className="text-sm text-ink-soft">Open de uitnodigingslink die je van de beheerder of je huisgenoot kreeg.</p><SignOut /></Centered>;
   if (me.status === "paused") return <Centered><p className="font-bold">Je account is gepauzeerd.</p>
@@ -68,7 +68,15 @@ function Hero({ children }: { children: React.ReactNode }) {
   );
 }
 
-function Welcome() {
+/** Demo: eerst het gewone welkomstscherm; de verzonnen buren pas na een bewuste klik. */
+function DemoEntry() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => { try { if (sessionStorage.getItem("oppas-demo-open") === "1") setOpen(true); } catch { /* */ } }, []);
+  if (open) return <PersonaPicker />;
+  return <Welcome onDemo={() => { try { sessionStorage.setItem("oppas-demo-open", "1"); } catch { /* */ } setOpen(true); }} />;
+}
+
+function Welcome({ onDemo }: { onDemo?: () => void }) {
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-2">
       <Hero>
@@ -78,8 +86,13 @@ function Welcome() {
       </Hero>
       <div className="rise relative mx-auto -mt-14 max-w-md space-y-3 px-5 pb-10 lg:my-auto lg:mt-0 lg:flex lg:min-h-dvh lg:w-full lg:flex-col lg:justify-center lg:py-16">
         <div className="card space-y-3 shadow-float">
-          <Link href="/login" className="btn-primary w-full"><Mail size={18} /> Inloggen met e-mail</Link>
-          <p className="text-center text-sm text-ink-soft">Nieuw? Je hebt een uitnodigingslink nodig van de beheerder of iemand uit je huishouden.</p>
+          {onDemo ? <>
+            <p className="text-center text-sm text-ink-soft">Deze versie is nog niet gekoppeld aan de echte database. Je kunt de app bekijken met verzonnen buren.</p>
+            <button className="btn-primary w-full" onClick={onDemo}><Sparkles size={18} /> Demo bekijken</button>
+          </> : <>
+            <Link href="/login" className="btn-primary w-full"><LogIn size={18} /> Inloggen</Link>
+            <p className="text-center text-sm text-ink-soft">Nieuw? Je hebt een uitnodigingslink nodig van de beheerder of iemand uit je huishouden.</p>
+          </>}
         </div>
         <div className="flex items-center gap-3 rounded-[24px] bg-mint/12 p-4 text-sm"><ShieldCheck className="shrink-0 text-mint" size={22} />Telefoon, adres en achternaam deel je pas na een bevestigde afspraak.</div>
         <div className="flex justify-center gap-5 pt-2 text-sm font-semibold text-ink-soft"><Link href="/privacy">Privacy</Link><Link href="/huisregels">Huisregels</Link><Link href="/installeren">Installeren</Link></div>

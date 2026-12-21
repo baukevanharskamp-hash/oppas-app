@@ -77,6 +77,20 @@ Voor een wijk van zo'n 50–150 huishoudens:
 
 **Totaal: € 0** zolang sms uit staat. Met sms aan: maximaal je ingestelde limiet. Push en e-mail zijn de standaard; sms is het vangnet.
 
+## Inloggen instellen (Google en code per mail)
+
+Iedereen logt in met een eigen account: met Google of met een code van 6 cijfers per mail. Er worden nooit wachtwoorden gemaild. Een account in de buurtapp ontstaat alleen via een uitnodigingslink; wie zonder uitnodiging met Google inlogt, ziet niets (RLS laat niets door zonder profiel). Na 60 dagen moet je op dat apparaat opnieuw inloggen.
+
+1. **Supabase → Authentication → URL Configuration.** Site URL = je Vercel-adres (bijv. `https://oppas-bouvy.vercel.app`). Voeg bij Redirect URLs toe: `https://<jouw-adres>/auth/callback`.
+2. **Supabase → Authentication → Emails → Magic Link.** Zet de code in de mail, bijvoorbeeld:
+   `<h2>Je inlogcode: {{ .Token }}</h2><p>Of tik op <a href="{{ .ConfirmationURL }}">deze link</a>.</p>`
+   Doe hetzelfde bij "Confirm signup". Zet het onderwerp op iets als "Je inlogcode voor de oppas-app".
+3. **Google Cloud Console** (gratis): maak een project → APIs & Services → OAuth consent screen (External, appnaam "Oppassen in de Boefjeswijk") → Credentials → Create OAuth client ID → Web application. Authorized redirect URI: `https://<jouw-project>.supabase.co/auth/v1/callback`. Kopieer Client ID en Client secret.
+4. **Supabase → Authentication → Sign In / Providers → Google**: aanzetten en Client ID + secret plakken.
+5. Zet in Vercel `NEXT_PUBLIC_SUPABASE_URL` en `NEXT_PUBLIC_SUPABASE_ANON_KEY` (en de andere variabelen hieronder). Zonder die twee draait de site als demo; de demo is dan alleen te zien na een klik op "Demo bekijken".
+
+Supabase Free laat sessies niet zelf verlopen; de app logt na 60 dagen uit (`SESSION_DAYS` in `src/lib/backend/supabase.ts`).
+
 ## Ouders van tieners, uren en betalen, beheer
 
 - **Meekijken (`/kinderen`).** De gekoppelde ouder van een tiener krijgt een kopie van elk bericht dat de tiener krijgt (zonder spoedladder), ziet per verzoek wat de tiener antwoordde, kan namens de tiener afzeggen (`guardian_decline`), afspraken annuleren, eindtijden instellen en het account pauzeren.

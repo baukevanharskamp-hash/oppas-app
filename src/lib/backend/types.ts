@@ -15,6 +15,9 @@ export interface Backend {
 
   // Supabase-modus
   sendMagicLink?(email: string, next: string, allowCreate: boolean): Promise<void>;
+  verifyCode?(email: string, code: string): Promise<void>;
+  userEmail?(): string | null;
+  signInWithGoogle?(next: string): Promise<void>;
 
   // Demo-modus
   personas?(): Promise<Persona[]>;

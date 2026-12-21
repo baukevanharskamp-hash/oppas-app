@@ -1,26 +1,18 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
-import { useApp } from "@/components/AppProvider";
-import { Centered } from "@/components/Gate";
-import { errorMessage } from "@/lib/backend/types";
+import { Centered, LogoMark } from "@/components/Gate";
+import { SignInPanel } from "@/components/SignIn";
 import { DEMO } from "@/lib/config";
 
 export default function Login() {
-  const { backend, ready, toast } = useApp();
-  const [email, setEmail] = useState("");
-  const [sent, setSent] = useState(false);
-  if (DEMO) return <Centered><p>In de demo log je niet in; je kiest een persoon.</p><Link href="/" className="btn-primary">Naar de demo</Link></Centered>;
+  if (DEMO) return <Centered><p className="font-bold">Deze versie is nog niet gekoppeld aan de echte database.</p><p className="text-sm text-ink-soft">Inloggen werkt zodra Supabase is ingesteld. Tot die tijd kun je de demo bekijken.</p><Link href="/" className="btn-primary w-full">Naar de demo</Link></Centered>;
   return (
     <Centered>
-      <h1 className="text-2xl font-extrabold">Inloggen</h1>
-      <p className="text-ink-soft">Je krijgt een link per e-mail. Geen wachtwoord nodig.</p>
-      {sent ? <p className="card border-mint/30 bg-mint/12">Check je mail en tik op de link op dit apparaat.</p> : <>
-        <input className="input" type="email" autoComplete="email" placeholder="jij@voorbeeld.nl" value={email} onChange={(e) => setEmail(e.target.value)} />
-        <button className="btn-primary w-full" disabled={!ready || !email.includes("@")} onClick={async () => {
-          try { await backend.sendMagicLink!(email, "/", false); setSent(true); } catch (e) { toast(errorMessage(e), "error"); }
-        }}>Stuur mij een inloglink</button></>}
-      <Link href="/" className="text-sm underline text-ink-soft">Terug</Link>
+      <LogoMark size={64} />
+      <h1 className="text-[28px] font-extrabold tracking-tight">Inloggen</h1>
+      <div className="card w-full text-left shadow-float"><SignInPanel next="/" allowCreate={false} /></div>
+      <p className="text-sm text-ink-soft">Nog geen account? Je hebt een uitnodiging nodig van de beheerder of iemand uit je huishouden.</p>
+      <Link href="/" className="text-sm font-semibold text-ink-soft underline underline-offset-4">Terug</Link>
     </Centered>
   );
 }
