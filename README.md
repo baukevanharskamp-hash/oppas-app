@@ -49,7 +49,7 @@ Keuzes die ik heb gemaakt (makkelijk aan te passen):
 ## Live zetten (alles gratis)
 
 1. **Supabase** (gratis plan): maak een project in een EU-regio (bv. Frankfurt). Open de SQL-editor en voer `supabase/migrations/0001_schema.sql` uit. Wil je testdata: daarna `supabase/seed.sql` (alleen voor een testproject).
-2. Maak jezelf beheerder: log één keer in via een uitnodiging en voer dan uit:
+2. Voer `supabase/start.sql` uit: die zet een tijdelijke straat klaar, maakt de eerste uitnodiging en maakt wie zich als eerste aanmeldt beheerder. (Handmatig kan ook: log één keer in via een uitnodiging en voer dan uit:)
    `update profiles set is_admin = true where id = (select id from auth.users where email = 'jij@…');`
    (De allereerste uitnodiging maak je met `insert into invites(label) values ('Mijn huishouden') returning token;` en open je via `/uitnodiging/<token>`.)
 3. **Auth:** Supabase → Authentication → URL configuration: zet *Site URL* op je app-adres en voeg `https://<jouw-app>/auth/callback` toe aan de redirect-URL's. Voor betrouwbare magic links: stel bij Authentication → SMTP je Resend-gegevens in (de ingebouwde mailer van Supabase is alleen voor testen en heeft een lage limiet).
