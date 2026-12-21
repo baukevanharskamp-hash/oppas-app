@@ -1,4 +1,5 @@
 "use client";
+import { AddressFields, addressComplete, emptyAddress, type AddressValue } from "@/components/AddressFields";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -29,7 +30,8 @@ export default function InvitePage() {
   const [inv, setInv] = useState<Invite | null>(null);
   const [step, setStep] = useState<"rol" | "profiel" | "beschikbaar" | "bereik">("rol");
   const [role, setRole] = useState<{ parent: boolean; sitter: boolean }>({ parent: true, sitter: false });
-  const [f, setF] = useState({ first: "", last: "", birth: "", phone: "", email: "", street: "", house: "" });
+  const [f, setF] = useState({ first: "", last: "", birth: "", phone: "", email: "" });
+  const [addr, setAddr] = useState<AddressValue>(emptyAddress());
   const email = (ready && backend?.userEmail?.()) || "";
   const [busy, setBusy] = useState(false);
   const [presets, setPresets] = useState<number[]>([]);
@@ -70,7 +72,7 @@ export default function InvitePage() {
       if (DEMO && !uid) await backend.createDemoUser!();
       await backend.call("accept_invite", {
         p_token: token, p_first_name: f.first, p_last_name: f.last, p_birthdate: f.birth, p_phone: f.phone,
-        p_email: f.email || email, p_street_id: f.street, p_house_number: f.house, p_is_parent: role.parent, p_is_sitter: role.sitter,
+        p_email: f.email || email, p_street_id: addr.street_id || null, p_street_name: addr.street_name, p_postcode: addr.postcode, p_house_number: addr.house, p_is_parent: role.parent, p_is_sitter: role.sitter,
       });
       await backend.afterWrite();
       await refresh();
@@ -114,15 +116,14 @@ export default function InvitePage() {
             <label className="col-span-2"><span className="label">Geboortedatum 🔒 (anderen zien alleen je leeftijd)</span><input type="date" className="input" value={f.birth} max={todayLocal()} onChange={set("birth")} /></label>
             <label><span className="label">Telefoon 🔒</span><input className="input" type="tel" value={f.phone} onChange={set("phone")} placeholder="06…" autoComplete="tel" /></label>
             <label><span className="label">E-mail 🔒</span><input className="input" type="email" value={f.email || email} onChange={set("email")} autoComplete="email" /></label>
-            <label><span className="label">Straat</span><select className="input" value={f.street} onChange={set("street")}><option value="">Kies…</option>{inv.streets?.filter((s) => !role.parent || !s.outside).map((s) => <option key={s.id} value={s.id}>{s.outside ? `${s.name} (alleen oppassen)` : s.name}</option>)}</select></label>
-            <label><span className="label">Huisnummer 🔒</span><input className="input" value={f.house} onChange={set("house")} /></label>
+            <AddressFields value={addr} onChange={setAddr} streets={inv.streets} parent={role.parent} />
           </div>
           <p className="text-xs text-ink-soft">🔒 Privé. Pas na een bevestigde afspraak zien jij en de ander elkaars naam, telefoon en e-mail; de oppas krijgt dan het huisnummer.</p>
           {age != null && age < 12 && <p className="text-sm text-red-700">Je moet minstens 12 jaar zijn.</p>}
           {age != null && age >= 12 && age < 18 && !inv.for_minor && <p className="text-sm text-red-700">Tieners melden zich aan via een uitnodiging van hun ouder/verzorger.</p>}
           <label className="flex items-start gap-2 text-sm"><input type="checkbox" required className="mt-0.5 h-5 w-5 accent-coral" id="akkoord" />
             <span>Ik ga akkoord met de <Link href="/huisregels" className="underline" target="_blank">huisregels</Link> en de <Link href="/privacy" className="underline" target="_blank">privacyverklaring</Link>.</span></label>
-          <button className="btn-primary w-full" disabled={busy || !f.first || !f.birth || !f.street}
+          <button className="btn-primary w-full" disabled={busy || !f.first || !f.birth || !addressComplete(addr) || (role.parent && addr.in_area === false)}
             onClick={() => { if (!(document.getElementById("akkoord") as HTMLInputElement).checked) { toast("Vink de huisregels en privacyverklaring aan.", "error"); return; } createAccount(); }}>
             {busy ? "Even bezig…" : "Account aanmaken"}</button>
         </div>

@@ -176,6 +176,31 @@ describe("kiezen, bevestigen en daarna", () => {
 });
 
 describe("onboarding en account", () => {
+  test("postcodes: alleen ouders binnen de toegestane postcodes", async () => {
+    await ctx.db.query("insert into allowed_postcodes(code) values ('1398AA'), ('1399')");
+    try {
+      const inv = await ctx.as<Row>(null, "check_invite", { p_token: "demo-uitnodiging" });
+      const u = "00000000-0000-4000-8000-0000000000bb";
+      await ctx.db.query("insert into auth.users(id) values ($1)", [u]);
+      expect(await ctx.as(u, "check_postcode", { p_postcode: "1398 aa" })).toBe(true);
+      expect(await ctx.as(u, "check_postcode", { p_postcode: "1399XY" })).toBe(true);
+      expect(await ctx.as(u, "check_postcode", { p_postcode: "1011AB" })).toBe(false);
+      const base = { p_token: "demo-uitnodiging", p_first_name: "Pim", p_last_name: "P", p_birthdate: "1990-01-01",
+        p_phone: "", p_email: "", p_street_id: null, p_street_name: "Herengracht", p_house_number: "1A", p_is_sitter: false, p_is_parent: true };
+      await expect(ctx.as(u, "accept_invite", { ...base, p_postcode: "1011AB" })).rejects.toThrow(/in de wijk/);
+      await expect(ctx.as(u, "accept_invite", { ...base, p_postcode: "" })).rejects.toThrow(/postcode/);
+      await ctx.as(u, "accept_invite", { ...base, p_postcode: "1398 aa" });
+      const me = await ctx.as<Row>(u, "get_me");
+      expect(me.street).toBe("Herengracht");
+      expect(me.postcode).toBe("1398AA");
+      const other = "00000000-0000-4000-8000-000000000001";
+      const priv = await ctx.as<Row[]>(other, "list_sitters").catch(() => []);
+      expect(JSON.stringify(priv)).not.toContain("1398AA");
+    } finally {
+      await ctx.db.query("delete from allowed_postcodes");
+    }
+  });
+
   test("buiten de wijk: wel oppassen, geen oppas vragen", async () => {
     const inv = await ctx.as<Row>(null, "check_invite", { p_token: "demo-uitnodiging" });
     const out = inv.streets.find((s: Row) => s.outside);

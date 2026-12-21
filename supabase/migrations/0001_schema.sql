@@ -83,7 +83,15 @@ create table public.user_private (
 -- Huisnummer: jijzelf, je huishouden, en de oppas (+ diens ouder) van een bevestigde boeking.
 create table public.user_address (
   user_id uuid primary key references public.profiles(id) on delete cascade,
-  house_number text not null default ''
+  house_number text not null default '',
+  postcode text not null default ''
+);
+
+-- Postcodes van de wijk (4 cijfers = hele reeks, of 6 tekens). Leeg = de straatlijst beslist.
+-- Wie oppas vraagt, moet hier wonen. Oppassers mogen overal wonen.
+create table public.allowed_postcodes (
+  code text primary key check (code ~ '^[0-9]{4}([A-Z]{2})?$'),
+  created_at timestamptz not null default now()
 );
 
 -- Geboortedatum: alleen jijzelf en je gekoppelde ouder. Anderen zien alleen de leeftijd.
@@ -358,6 +366,7 @@ end $$;
 
 alter table public.app_settings enable row level security;
 alter table public.streets enable row level security;
+alter table public.allowed_postcodes enable row level security;
 alter table public.households enable row level security;
 alter table public.invites enable row level security;
 alter table public.profiles enable row level security;
@@ -496,10 +505,54 @@ begin
                          from streets where active), '[]'::jsonb));
 end $$;
 
+create or replace function public.norm_postcode(p text) returns text
+language sql immutable as $$
+  select upper(regexp_replace(coalesce(p, ''), '\s', '', 'g'))
+$$;
+
+-- Woont iemand met deze postcode/straat in de wijk?
+create or replace function public.in_area(p_postcode text, p_street uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select case
+    when exists (select 1 from allowed_postcodes) and norm_postcode(p_postcode) <> '' then
+      exists (select 1 from allowed_postcodes a where norm_postcode(p_postcode) like a.code || '%')
+    else not coalesce((select outside from streets where id = p_street), false)
+  end
+$$;
+
+-- Voor het aanmeldscherm: valt deze postcode binnen de wijk? Geeft verder niets prijs.
+create or replace function public.check_postcode(p_postcode text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select not exists (select 1 from allowed_postcodes)
+      or exists (select 1 from allowed_postcodes a where norm_postcode(p_postcode) like a.code || '%')
+$$;
+
+-- Straat uit de adreszoeker: bestaat hij nog niet, dan komt hij erbij.
+create or replace function public.street_for(p_name text) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare v uuid; v_name text := trim(coalesce(p_name, ''));
+begin
+  if length(v_name) not between 2 and 80 then return null; end if;
+  select id into v from streets where lower(name) = lower(v_name);
+  if v is null then insert into streets(name) values (v_name) returning id into v; end if;
+  return v;
+end $$;
+
+create or replace function public.require_area(p_postcode text, p_street uuid) returns void
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if exists (select 1 from allowed_postcodes) and norm_postcode(p_postcode) = '' then
+    raise exception 'Vul je postcode in.';
+  end if;
+  if not in_area(p_postcode, p_street) then
+    raise exception 'Oppas vragen kan alleen als je in de wijk woont. Woon je erbuiten, kies dan alleen oppassen.';
+  end if;
+end $$;
+
 create or replace function public.accept_invite(
   p_token text, p_first_name text, p_last_name text, p_birthdate date,
   p_phone text, p_email text, p_street_id uuid, p_house_number text,
-  p_is_parent boolean, p_is_sitter boolean
+  p_is_parent boolean, p_is_sitter boolean, p_postcode text default '', p_street_name text default null
 ) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
@@ -515,6 +568,7 @@ begin
   if v.id is null or v.used_at is not null or v.expires_at < now() then
     raise exception 'Deze uitnodiging is niet (meer) geldig.';
   end if;
+  if p_street_name is not null then p_street_id := coalesce(street_for(p_street_name), p_street_id); end if;
   if not exists (select 1 from streets where id = p_street_id and active) then
     raise exception 'Kies een straat uit de lijst.';
   end if;
@@ -529,9 +583,7 @@ begin
     p_is_sitter := true;
   end if;
   if not (p_is_parent or p_is_sitter) then raise exception 'Kies minstens één rol.'; end if;
-  if p_is_parent and (select outside from streets where id = p_street_id) then
-    raise exception 'Oppas vragen kan alleen als je in de wijk woont. Woon je erbuiten, kies dan alleen oppassen.';
-  end if;
+  if p_is_parent then perform require_area(p_postcode, p_street_id); end if;
 
   v_household := v.household_id;
   if v_household is null then
@@ -542,7 +594,8 @@ begin
     values (v_uid, v_household, trim(p_first_name), p_street_id, p_is_parent, p_is_sitter, v_status);
   insert into user_private(user_id, last_name, phone, email)
     values (v_uid, trim(coalesce(p_last_name, '')), trim(coalesce(p_phone, '')), trim(coalesce(p_email, '')));
-  insert into user_address(user_id, house_number) values (v_uid, trim(coalesce(p_house_number, '')));
+  insert into user_address(user_id, house_number, postcode)
+    values (v_uid, trim(coalesce(p_house_number, '')), norm_postcode(p_postcode));
   insert into user_birthdate(user_id, birthdate) values (v_uid, p_birthdate);
   if p_is_sitter then insert into sitter_profiles(user_id) values (v_uid); end if;
   if v_age < 18 then
@@ -582,7 +635,7 @@ begin
       'is_parent', p.is_parent, 'is_sitter', p.is_sitter, 'is_admin', p.is_admin, 'status', p.status,
       'photo_url', p.photo_url, 'contact_channels', to_jsonb(p.contact_channels),
       'last_name', up.last_name, 'phone', up.phone, 'email', up.email, 'iban', up.iban, 'pay_link', up.pay_link,
-      'house_number', ua.house_number, 'birthdate', ub.birthdate,
+      'house_number', ua.house_number, 'postcode', ua.postcode, 'birthdate', ub.birthdate,
       'age', extract(year from age(current_date, ub.birthdate))::int,
       'sitter', (select to_jsonb(sp) - 'user_id' from sitter_profiles sp where sp.user_id = p.id),
       'push_count', (select count(*) from push_subscriptions where user_id = p.id),
@@ -607,7 +660,8 @@ end $$;
 
 create or replace function public.update_profile(
   p_first_name text, p_last_name text, p_phone text, p_email text,
-  p_street_id uuid, p_house_number text, p_is_parent boolean, p_is_sitter boolean, p_photo_url text
+  p_street_id uuid, p_house_number text, p_is_parent boolean, p_is_sitter boolean, p_photo_url text,
+  p_postcode text default null, p_street_name text default null
 ) returns void
 language plpgsql security definer set search_path = public as $$
 declare v_uid uuid := auth.uid(); v_minor boolean;
@@ -616,16 +670,17 @@ begin
   v_minor := member_age(v_uid) < 18;
   if v_minor then p_is_parent := false; p_is_sitter := true; end if;
   if not (p_is_parent or p_is_sitter) then raise exception 'Kies minstens één rol.'; end if;
+  if p_street_name is not null then p_street_id := coalesce(street_for(p_street_name), p_street_id); end if;
   if not exists (select 1 from streets where id = p_street_id) then raise exception 'Onbekende straat.'; end if;
-  if p_is_parent and (select outside from streets where id = p_street_id) then
-    raise exception 'Oppas vragen kan alleen als je in de wijk woont. Woon je erbuiten, kies dan alleen oppassen.';
-  end if;
+  -- Geen nieuwe postcode meegegeven: de bewaarde geldt.
+  p_postcode := coalesce(p_postcode, (select postcode from user_address where user_id = v_uid), '');
+  if p_is_parent then perform require_area(p_postcode, p_street_id); end if;
   update profiles set first_name = trim(p_first_name), street_id = p_street_id,
     is_parent = p_is_parent, is_sitter = p_is_sitter, photo_url = nullif(p_photo_url, '')
     where id = v_uid;
   update user_private set last_name = trim(p_last_name), phone = trim(p_phone), email = trim(p_email)
     where user_id = v_uid;
-  update user_address set house_number = trim(p_house_number) where user_id = v_uid;
+  update user_address set house_number = trim(p_house_number), postcode = norm_postcode(p_postcode) where user_id = v_uid;
   if p_is_sitter then insert into sitter_profiles(user_id) values (v_uid) on conflict do nothing; end if;
 end $$;
 
@@ -724,7 +779,7 @@ begin
   if not (select is_parent from profiles where id = v_uid) then
     raise exception 'Alleen ouders kunnen een oppas vragen.';
   end if;
-  if (select s.outside from profiles p join streets s on s.id = p.street_id where p.id = v_uid) then
+  if not in_area((select postcode from user_address where user_id = v_uid), (select street_id from profiles where id = v_uid)) then
     raise exception 'Oppas vragen kan alleen als je in de wijk woont. Woon je erbuiten, kies dan alleen oppassen.';
   end if;
   if p_start_date < current_date then raise exception 'Kies een datum vanaf vandaag.'; end if;
@@ -1280,6 +1335,7 @@ begin
   return jsonb_build_object(
     'settings', (select to_jsonb(s) from app_settings s),
     'streets', coalesce((select jsonb_agg(to_jsonb(s) order by name) from streets s), '[]'),
+    'postcodes', coalesce((select jsonb_agg(code order by code) from allowed_postcodes), '[]'),
     'invites', coalesce((select jsonb_agg(jsonb_build_object('id', i.id, 'token', i.token, 'label', i.label,
         'for_minor', i.for_minor, 'created_at', i.created_at, 'expires_at', i.expires_at, 'used_at', i.used_at,
         'used_by_name', (select first_name from profiles where id = i.used_by)) order by i.created_at desc)
@@ -1333,6 +1389,19 @@ language plpgsql security definer set search_path = public as $$
 begin
   perform require_admin();
   delete from invites where id = p_id and used_at is null;
+end $$;
+
+create or replace function public.admin_save_postcode(p_code text, p_add boolean) returns void
+language plpgsql security definer set search_path = public as $$
+declare v text := norm_postcode(p_code);
+begin
+  perform require_admin();
+  if p_add then
+    if v !~ '^[0-9]{4}([A-Z]{2})?$' then raise exception 'Gebruik 4 cijfers (1398) of een hele postcode (1398AB).'; end if;
+    insert into allowed_postcodes(code) values (v) on conflict do nothing;
+  else
+    delete from allowed_postcodes where code = v;
+  end if;
 end $$;
 
 create or replace function public.admin_save_street(p_name text, p_active boolean) returns void
@@ -1609,9 +1678,9 @@ grant execute on function public.is_admin(), public.is_active_member(), public.i
 grant execute on function public.check_invite(text) to anon, authenticated;
 
 grant execute on function
-  public.accept_invite(text, text, text, date, text, text, uuid, text, boolean, boolean),
+  public.accept_invite(text, text, text, date, text, text, uuid, text, boolean, boolean, text, text),
   public.create_household_invite(text, boolean),
-  public.get_me(), public.list_streets(), public.update_profile(text, text, text, text, uuid, text, boolean, boolean, text),
+  public.get_me(), public.list_streets(), public.update_profile(text, text, text, text, uuid, text, boolean, boolean, text, text, text), public.check_postcode(text),
   public.save_sitter_profile(text[], text, numeric, boolean), public.set_contact_channels(text[]),
   public.save_push_subscription(text, text, text), public.delete_push_subscription(text),
   public.get_availability(uuid), public.set_availability(text, jsonb),
@@ -1626,7 +1695,7 @@ grant execute on function
   public.set_payment_details(text, text), public.submit_hours(uuid, time, time, numeric, text), public.answer_hours(uuid, boolean, text), public.mark_paid(uuid), public.my_notifications(), public.export_my_data(),
   public.delete_my_account(),
   public.admin_overview(), public.admin_create_invite(text), public.admin_revoke_invite(uuid),
-  public.admin_save_street(text, boolean), public.admin_set_status(uuid, text),
+  public.admin_save_street(text, boolean), public.admin_save_postcode(text, boolean), public.admin_set_status(uuid, text),
   public.admin_update_settings(text, boolean, numeric, numeric), public.admin_handle_report(uuid),
   public.admin_sitter_stats(), public.admin_set_priority(int)
 to authenticated;

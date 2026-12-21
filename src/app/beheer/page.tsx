@@ -3,12 +3,14 @@ import { useState } from "react";
 import { useApp, useRpc } from "@/components/AppProvider";
 import { Gate } from "@/components/Gate";
 import { Avatar, Empty, Modal, Page, Section, Spinner } from "@/components/ui";
-import { Clock3, Flag, ShieldCheck, ThumbsDown, ThumbsUp, Zap } from "lucide-react";
+import { Clock3, Flag, ShieldCheck, ThumbsDown, ThumbsUp, X, Zap } from "lucide-react";
+import { showPostcode } from "@/lib/address";
 import { DEMO, FEATURE_BIJDRAGE } from "@/lib/config";
 
 interface Overview {
   settings: { wijk_name: string; sms_enabled: boolean; sms_monthly_limit_eur: number; sms_cost_eur: number; admin_priority_minutes: number };
-  streets: { id: string; name: string; active: boolean }[];
+  streets: { id: string; name: string; active: boolean; outside?: boolean }[];
+  postcodes: string[];
   invites: { id: string; token: string; label: string; for_minor: boolean; created_at: string; expires_at: string; used_at: string | null; used_by_name: string | null }[];
   members: { id: string; first_name: string; street: string; is_parent: boolean; is_sitter: boolean; is_admin: boolean; status: string; age: number; household: string; guardian_approved: boolean | null }[];
   reports: { id: string; reason: string; created_at: string; handled_at: string | null; reporter: string | null; target: string | null; target_id: string | null }[];
@@ -44,7 +46,7 @@ function Admin() {
       {tab === "Oppassers" && <SitterStats d={data} />}
       {tab === "Uitnodigen" && <Invites d={data} />}
       {tab === "Leden" && <Members d={data} />}
-      {tab === "Straten" && <Streets d={data} />}
+      {tab === "Straten" && <><Postcodes d={data} /><Streets d={data} /></>}
       {tab === "Meldingen" && <Reports d={data} />}
       {tab === "Sms" && <Sms d={data} />}
       {tab === "Feedback" && <Feedback d={data} />}
@@ -106,17 +108,38 @@ function Members({ d }: { d: Overview }) {
   );
 }
 
+function Postcodes({ d }: { d: Overview }) {
+  const { backend, act } = useApp();
+  const [code, setCode] = useState("");
+  return (
+    <Section title="Postcodes van de wijk">
+      <p className="px-1 text-xs text-ink-soft">Wie oppas vraagt, moet op een van deze postcodes wonen. Oppassers mogen overal wonen. Vier cijfers (1398) laat een hele reeks toe. Staat hier niets, dan beslist de straatlijst hieronder.</p>
+      <div className="card flex gap-2"><input className="input uppercase" placeholder="1398 AB" value={code} onChange={(e) => setCode(e.target.value)} />
+        <button className="btn-ink shrink-0 whitespace-nowrap" disabled={!code.trim()} onClick={async () => { await act(() => backend.call("admin_save_postcode", { p_code: code, p_add: true }), "Postcode toegevoegd."); setCode(""); }}>Voeg toe</button></div>
+      {d.postcodes?.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {d.postcodes.map((c) => (
+            <button key={c} className="chip" title="Verwijderen" onClick={() => act(() => backend.call("admin_save_postcode", { p_code: c, p_add: false }), "Postcode verwijderd.")}>
+              {showPostcode(c)} <X size={14} />
+            </button>
+          ))}
+        </div>
+      )}
+    </Section>
+  );
+}
+
 function Streets({ d }: { d: Overview }) {
   const { backend, act } = useApp();
   const [name, setName] = useState("");
   return (
     <Section title="Straten in de wijk">
-      <p className="px-1 text-xs text-ink-soft">Bij aanmelden kiest iedereen een straat uit deze lijst. Uitgezette straten zijn niet meer te kiezen; bestaande leden houden hun straat.</p>
+      <p className="px-1 text-xs text-ink-soft">Straten komen er vanzelf bij via de adreszoeker (postcode + huisnummer). Deze lijst is de reserve als die even niet werkt. Uitgezette straten zijn niet meer te kiezen; bestaande leden houden hun straat.</p>
       <div className="card flex gap-2"><input className="input" placeholder="Straatnaam" value={name} onChange={(e) => setName(e.target.value)} />
-        <button className="btn-ink" disabled={!name.trim()} onClick={async () => { await act(() => backend.call("admin_save_street", { p_name: name, p_active: true }), "Straat toegevoegd."); setName(""); }}>Voeg toe</button></div>
+        <button className="btn-ink shrink-0 whitespace-nowrap" disabled={!name.trim()} onClick={async () => { await act(() => backend.call("admin_save_street", { p_name: name, p_active: true }), "Straat toegevoegd."); setName(""); }}>Voeg toe</button></div>
       {d.streets.map((s) => (
         <label key={s.id} className="card flex items-center justify-between">
-          <span className={s.active ? "" : "text-ink-soft line-through"}>{s.name}</span>
+          <span className={s.active ? "" : "text-ink-soft line-through"}>{s.name}{s.outside ? " (alleen oppassen)" : ""}</span>
           <input type="checkbox" className="h-6 w-6 accent-coral" checked={s.active} onChange={(e) => act(() => backend.call("admin_save_street", { p_name: s.name, p_active: e.target.checked }))} />
         </label>
       ))}

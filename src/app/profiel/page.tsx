@@ -1,4 +1,5 @@
 "use client";
+import { AddressFields, emptyAddress, type AddressValue } from "@/components/AddressFields";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ChildCard } from "@/components/Guardian";
@@ -42,8 +43,9 @@ function Content() {
 function Details({ me }: { me: Me }) {
   const { backend, act } = useApp();
   const streets = useRpc<{ id: string; name: string; outside?: boolean }[]>("list_streets");
-  const [f, setF] = useState({ first: me.first_name, last: me.last_name, phone: me.phone, email: me.email, street: me.street_id, house: me.house_number, parent: me.is_parent, sitter: me.is_sitter, photo: me.photo_url ?? "" });
-  const outsideStreet = !!streets.data?.find((s) => s.id === f.street)?.outside;
+  const [f, setF] = useState({ first: me.first_name, last: me.last_name, phone: me.phone, email: me.email, parent: me.is_parent, sitter: me.is_sitter, photo: me.photo_url ?? "" });
+  const [addr, setAddr] = useState<AddressValue>(emptyAddress(me.street_id, me.house_number, me.postcode ?? ""));
+  const outsideStreet = addr.in_area === false || (!addr.street_name && !!streets.data?.find((s) => s.id === addr.street_id)?.outside);
   const minor = me.age < 18;
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setF({ ...f, [k]: e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value });
@@ -72,8 +74,8 @@ function Details({ me }: { me: Me }) {
           <label><span className="label">Achternaam 🔒</span><input className="input" value={f.last} onChange={set("last")} /></label>
           <label><span className="label">Telefoon 🔒</span><input className="input" type="tel" value={f.phone} onChange={set("phone")} /></label>
           <label><span className="label">E-mail 🔒</span><input className="input" type="email" value={f.email} onChange={set("email")} /></label>
-          <label><span className="label">Straat</span><select className="input" value={f.street} onChange={set("street")}>{(streets.data ?? [{ id: me.street_id, name: me.street }]).filter((s) => !f.parent || !s.outside || s.id === f.street).map((s) => <option key={s.id} value={s.id}>{s.outside ? `${s.name} (alleen oppassen)` : s.name}</option>)}</select></label>
-          <label><span className="label">Huisnummer 🔒</span><input className="input" value={f.house} onChange={set("house")} /></label>
+          {!me.postcode && <p className="col-span-2 text-sm text-ink-soft">Nu: {me.street} {me.house_number}. Vul je postcode in, dan zoeken we je adres op.</p>}
+          <AddressFields value={addr} onChange={setAddr} streets={streets.data ?? undefined} parent={f.parent} />
         </div>
         <p className="text-xs text-ink-soft">🔒 = alleen zichtbaar voor je bevestigde oppas/ouder (en je gekoppelde ouder/kind). Het huisnummer krijgt alleen de oppas.</p>
         {!minor && outsideStreet && <p className="text-sm text-ink-soft">Je woont buiten de wijk, dus je kunt oppassen maar geen oppas vragen.</p>}
@@ -83,9 +85,9 @@ function Details({ me }: { me: Me }) {
             <label className="flex items-center gap-2"><input type="checkbox" className="h-5 w-5 accent-coral" checked={f.sitter} onChange={set("sitter")} /> Ik pas op</label>
           </div>
         )}
-        <button className="btn-ink w-full" onClick={() => act(() => backend.call("update_profile", {
-          p_first_name: f.first, p_last_name: f.last, p_phone: f.phone, p_email: f.email, p_street_id: f.street,
-          p_house_number: f.house, p_is_parent: f.parent, p_is_sitter: f.sitter, p_photo_url: f.photo,
+        <button className="btn-ink w-full" disabled={!!addr.postcode && !addr.house} onClick={() => act(() => backend.call("update_profile", {
+          p_first_name: f.first, p_last_name: f.last, p_phone: f.phone, p_email: f.email, p_street_id: addr.street_id || me.street_id,
+          p_street_name: addr.street_name, p_postcode: addr.postcode || null, p_house_number: addr.house || me.house_number, p_is_parent: f.parent, p_is_sitter: f.sitter, p_photo_url: f.photo,
         }), "Opgeslagen.")}>Opslaan</button>
       </div>
     </Section>

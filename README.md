@@ -91,6 +91,10 @@ Iedereen logt in met een eigen account: met Google of met een code van 6 cijfers
 
 Supabase Free laat sessies niet zelf verlopen; de app logt na 60 dagen uit (`SESSION_DAYS` in `src/lib/backend/supabase.ts`).
 
+## Adres en postcodes van de wijk
+
+Bij aanmelden vul je postcode en huisnummer in; straat en plaats komen uit de BAG via de gratis PDOK Locatieserver (geen sleutel, het verzoek gaat rechtstreeks van de browser naar `api.pdok.nl`). Onder *Beheer → Straten* staat de lijst met toegestane postcodes (4 cijfers = hele reeks). Wie oppas vraagt moet op zo'n postcode wonen; oppassers mogen overal wonen. Postcode en huisnummer vallen onder dezelfde RLS-regel als het huisnummer. Bestaande database: draai `supabase/migrations/0002_straten.sql` en `0003_postcodes.sql`.
+
 ## Rondleiding en rollen
 
 - Na de eerste keer inloggen krijgt iedereen een rondleiding met swipebare slides (`src/components/Tour.tsx`), afgestemd op de rol: ouder, oppas, tiener en meekijkende ouder. Overslaan kan; terugkijken via Profiel → Rondleiding bekijken.
