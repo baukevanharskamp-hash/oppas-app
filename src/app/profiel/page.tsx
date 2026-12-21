@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ChildCard } from "@/components/Guardian";
 import { PaymentSettings } from "@/components/Hours";
+import { TourButton } from "@/components/Tour";
 import { useApp, useRpc } from "@/components/AppProvider";
 import { Gate } from "@/components/Gate";
 import { Avatar, Modal, Page, Section } from "@/components/ui";
@@ -22,6 +23,7 @@ function Content() {
   return (
     <Page title="Profiel">
       <Details me={me} />
+      <TourButton />
       {me.is_sitter && <SitterProfile me={me} />}
       {me.is_sitter && <Section title="Betalen" id="betalen"><PaymentSettings me={me} /></Section>}
       <Notifications me={me} />

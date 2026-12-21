@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import "./globals.css";
 import { AppProvider } from "@/components/AppProvider";
 import { BottomNav, Shell, SideNav } from "@/components/ui";
+import { Tour } from "@/components/Tour";
 import { APP_NAME } from "@/lib/config";
 
 export const metadata: Metadata = {
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             <SideNav />
             <Shell>{children}</Shell>
             <BottomNav />
+            <Tour />
           </AppProvider>
         </Suspense>
       </body>

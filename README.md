@@ -91,6 +91,12 @@ Iedereen logt in met een eigen account: met Google of met een code van 6 cijfers
 
 Supabase Free laat sessies niet zelf verlopen; de app logt na 60 dagen uit (`SESSION_DAYS` in `src/lib/backend/supabase.ts`).
 
+## Rondleiding en rollen
+
+- Na de eerste keer inloggen krijgt iedereen een rondleiding met swipebare slides (`src/components/Tour.tsx`), afgestemd op de rol: ouder, oppas, tiener en meekijkende ouder. Overslaan kan; terugkijken via Profiel → Rondleiding bekijken.
+- Wie zowel ouder als oppas is, wisselt bovenin tussen "Ik zoek oppas" en "Ik pas op" en ziet alleen de opties van die rol.
+- Op een laptop of desktop staat links een zijbalk; op de telefoon een zwevende tabbalk.
+
 ## Ouders van tieners, uren en betalen, beheer
 
 - **Meekijken (`/kinderen`).** De gekoppelde ouder van een tiener krijgt een kopie van elk bericht dat de tiener krijgt (zonder spoedladder), ziet per verzoek wat de tiener antwoordde, kan namens de tiener afzeggen (`guardian_decline`), afspraken annuleren, eindtijden instellen en het account pauzeren.
