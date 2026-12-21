@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Eye, Bell, CalendarHeart, ChevronRight, Clock3, Inbox, Plus, Settings2, Smartphone, Sparkles, UserCheck, Users, Zap } from "lucide-react";
 import { useApp, useRpc } from "@/components/AppProvider";
 import { Gate } from "@/components/Gate";
-import { Avatar, Empty, IconButton, Page, Section, StatusBadge } from "@/components/ui";
+import { Avatar, Empty, IconButton, ModeSwitch, Page, Section, StatusBadge } from "@/components/ui";
 import { PushPrompt } from "@/components/Push";
 import { formatSlot, relativeDay, slotInstants, todayLocal } from "@/lib/domain/time";
 import type { Booking, RequestRow, Occurrence } from "@/lib/types";
@@ -30,10 +30,10 @@ function greeting() {
 }
 
 function Dashboard() {
-  const { me } = useApp();
+  const { me, mode } = useApp();
   const today = todayLocal();
-  const inbox = useRpc<InboxItem[]>(me?.is_sitter ? "sitter_inbox" : null);
-  const mine = useRpc<(RequestRow & { occurrences: Occurrence[]; interest_count: number; matched_count: number })[]>(me?.is_parent ? "my_requests" : null);
+  const inbox = useRpc<InboxItem[]>(me?.is_sitter && mode === "oppas" ? "sitter_inbox" : null);
+  const mine = useRpc<(RequestRow & { occurrences: Occurrence[]; interest_count: number; matched_count: number })[]>(me?.is_parent && mode === "ouder" ? "my_requests" : null);
   const bookings = useRpc<Booking[]>("my_bookings");
   const [standalone, setStandalone] = useState(true);
   useEffect(() => {
@@ -41,7 +41,9 @@ function Dashboard() {
   }, []);
   if (!me) return null;
 
-  const upcoming = (bookings.data ?? []).filter((b) => b.date >= today && (b.status === "bevestigd" || b.status === "voorgesteld")).slice(0, 4);
+  const upcoming = (bookings.data ?? []).filter((b) => b.date >= today && (b.status === "bevestigd" || b.status === "voorgesteld")
+    && (mode === "oppas" ? b.role === "oppas" : b.role !== "oppas")).slice(0, 4);
+  const isParent = mode === "ouder", isSitter = mode === "oppas";
   const openReqs = (mine.data ?? []).filter((r) => r.status === "open" && r.occurrences?.some((o) => o.date >= today && o.status === "open"));
   const pendingKids = me.children.filter((c) => !c.approved);
   const todo = (inbox.data ?? []).filter((i) => i.proposed || !i.my_answer);
@@ -55,6 +57,7 @@ function Dashboard() {
         <Link href="/profiel" aria-label="Profiel" className="pressable"><Avatar name={me.first_name} url={me.photo_url} size={44} /></Link>
       </div>}>
 
+      <ModeSwitchMobile />
       <div className="space-y-5 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
       <div className="space-y-5">
       {/* Volgende afspraak als hero */}
@@ -87,7 +90,7 @@ function Dashboard() {
         </Link>
       ))}
 
-      {me.is_parent && !next && (
+      {isParent && !next && (
         <Link href="/verzoek/nieuw" className="pressable grad relative flex items-center gap-4 overflow-hidden rounded-[32px] p-6 text-white shadow-[0_20px_40px_-18px_var(--coral)]">
           <div className="absolute -right-6 -top-10 h-36 w-36 rounded-full bg-white/20 blur-2xl" aria-hidden />
           <span className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-white/25 backdrop-blur"><Plus size={30} strokeWidth={2.6} /></span>
@@ -97,12 +100,12 @@ function Dashboard() {
 
       {/* Snelle tegels */}
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
-        {me.is_parent && next && <Tile href="/verzoek/nieuw" Icon={Plus} tone="bg-coral text-white" title="Oppas vragen" sub="In 3 tikken" />}
-        {me.is_sitter && <Tile href="/beschikbaarheid" Icon={Clock3} tone="bg-violet text-white" title="Mijn rooster" sub="Wanneer kun je?" />}
+        {isParent && next && <Tile href="/verzoek/nieuw" Icon={Plus} tone="bg-coral text-white" title="Oppas vragen" sub="In 3 tikken" />}
+        {isSitter && <Tile href="/beschikbaarheid" Icon={Clock3} tone="bg-violet text-white" title="Mijn rooster" sub="Wanneer kun je?" />}
         <Tile href="/afspraken" Icon={CalendarHeart} tone="bg-mint text-white" title="Afspraken" sub={`${upcoming.length} gepland`} />
         {me.is_admin && <Tile href="/beheer" Icon={Settings2} tone="bg-ink text-bg" title="Beheer" sub="Leden & invites" />}
         {me.children.length > 0 && <Tile href="/kinderen" Icon={Eye} tone="bg-violet text-white" title="Meekijken" sub={me.children.map((c) => c.first_name).join(" & ")} />}
-        {!me.is_sitter && !me.is_admin && me.children.length === 0 && <Tile href="/profiel#kinderen" Icon={Users} tone="bg-sky text-white" title="Huishouden" sub="Uitnodigen" />}
+        {isParent && !me.is_admin && me.children.length === 0 && <Tile href="/profiel#kinderen" Icon={Users} tone="bg-sky text-white" title="Huishouden" sub="Uitnodigen" />}
       </div>
 
       {!standalone && (
@@ -116,7 +119,7 @@ function Dashboard() {
       </div>
       <div className="space-y-5">
 
-      {me.is_sitter && (
+      {isSitter && (
         <Section title="Verzoeken voor jou" action={todo.length > 0 ? <span className="badge bg-coral text-white">{todo.length} nieuw</span> : undefined}>
           {inbox.loading ? <div className="skeleton h-24" /> : todo.length === 0 ? <Empty icon={<Inbox size={22} />}>Geen nieuwe verzoeken. Je krijgt een melding als iemand je nodig heeft die bij je beschikbaarheid past.</Empty> :
             todo.map((i) => (
@@ -135,7 +138,7 @@ function Dashboard() {
         </Section>
       )}
 
-      {me.is_parent && openReqs.length > 0 && (
+      {isParent && openReqs.length > 0 && (
         <Section title="Jouw open verzoeken">
           {openReqs.map((r) => (
             <Link key={r.id} href={`/verzoek/${r.id}`} className="pressable card flex items-center gap-4">
@@ -176,4 +179,8 @@ function Tile({ href, Icon, tone, title, sub }: { href: string; Icon: React.Comp
       <span><span className="block font-bold leading-tight">{title}</span><span className="text-[13px] text-ink-soft">{sub}</span></span>
     </Link>
   );
+}
+
+function ModeSwitchMobile() {
+  return <div className="lg:hidden"><ModeSwitch /></div>;
 }

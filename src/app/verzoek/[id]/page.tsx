@@ -33,6 +33,10 @@ function RequestDetail() {
   if (data === null) return <Page title="Verzoek" back="/"><Empty>Dit verzoek bestaat niet (meer) of is niet voor jou.</Empty></Page>;
   if (data.is_owner) return <OwnerView d={data} />;
   if (!data.my_match && data.watching?.length) return <GuardianView d={data} />;
+  if (!data.my_match && !data.my_bookings.length) return (
+    <Page title="Oppasverzoek" back="/"><Summary d={data} />
+      <Empty>Dit verzoek is niet aan jou gestuurd, dus je kunt er niet op reageren.</Empty></Page>
+  );
   return <SitterView d={data} />;
 }
 

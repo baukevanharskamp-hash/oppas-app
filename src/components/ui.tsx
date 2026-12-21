@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -162,12 +162,12 @@ export function ReportButton({ targetId, bookingId, label = "Melden" }: { target
 
 /** Zwevende tabbalk in glas, met de hoofdactie in het midden. */
 export function BottomNav() {
-  const { me } = useApp();
+  const { me, mode } = useApp();
   const path = usePathname();
   if (!me || !showNav(me, path)) return null;
   const left = [{ href: "/", label: "Start", Icon: Home }, { href: "/afspraken", label: "Afspraken", Icon: CalendarDays }];
   const right = [
-    ...(me.is_sitter ? [{ href: "/beschikbaarheid", label: "Rooster", Icon: Clock3 }] : []),
+    ...(mode === "oppas" ? [{ href: "/beschikbaarheid", label: "Rooster", Icon: Clock3 }] : []),
     { href: "/profiel", label: "Profiel", Icon: UserRound },
   ];
   const Tab = ({ href, label, Icon }: (typeof left)[number]) => {
@@ -182,7 +182,7 @@ export function BottomNav() {
     <nav className="fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(env(safe-area-inset-bottom),12px)] lg:hidden">
       <div className="mx-auto flex max-w-md items-center gap-1 rounded-full border border-line bg-[var(--glass)] p-1.5 shadow-float backdrop-blur-2xl backdrop-saturate-150">
         {left.map((t) => <Tab key={t.href} {...t} />)}
-        {me.is_parent && (
+        {mode === "ouder" && (
           <Link href="/verzoek/nieuw" aria-label="Oppas vragen" className="pressable grad mx-1 flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-white shadow-[0_10px_24px_-8px_var(--coral)]">
             <Plus size={28} strokeWidth={2.6} />
           </Link>
@@ -222,13 +222,13 @@ export function LogoMark({ size = 72 }: { size?: number }) {
 
 /** Zijbalk voor laptop en desktop; op de telefoon blijft de zwevende tabbalk. */
 export function SideNav() {
-  const { me } = useApp();
+  const { me, mode, dual } = useApp();
   const path = usePathname();
   if (!showNav(me, path) || !me) return null;
   const items = [
     { href: "/", label: "Start", Icon: Home },
     { href: "/afspraken", label: "Afspraken", Icon: CalendarDays },
-    ...(me.is_sitter ? [{ href: "/beschikbaarheid", label: "Mijn rooster", Icon: Clock3 }] : []),
+    ...(mode === "oppas" ? [{ href: "/beschikbaarheid", label: "Mijn rooster", Icon: Clock3 }] : []),
     ...(me.children.length ? [{ href: "/kinderen", label: "Meekijken", Icon: Eye }] : []),
     { href: "/meldingen", label: "Meldingen", Icon: Bell },
     ...(me.is_admin ? [{ href: "/beheer", label: "Beheer", Icon: Settings2 }] : []),
@@ -240,7 +240,8 @@ export function SideNav() {
         <span className="min-w-0"><span className="block truncate text-[15px] font-extrabold leading-tight tracking-tight">{APP_NAME}</span>
           <span className="block truncate text-xs font-semibold text-ink-soft">{APP_SUBTITLE}</span></span>
       </Link>
-      {me.is_parent && (
+      {dual && <div className="mt-6"><ModeSwitch /></div>}
+      {mode === "ouder" && (
         <Link href="/verzoek/nieuw" className="pressable btn-primary mt-6 w-full"><Plus size={20} strokeWidth={2.6} />Oppas vragen</Link>
       )}
       <nav className="mt-6 flex flex-1 flex-col gap-1">
@@ -270,6 +271,22 @@ export function Shell({ children }: { children: React.ReactNode }) {
     <div className={showNav(me, path) ? "lg:pl-72" : ""}>
       <div className="glow pointer-events-none fixed inset-x-0 top-0 -z-10 hidden h-96 lg:block" aria-hidden />
       {children}
+    </div>
+  );
+}
+
+/** Voor wie ouder én oppas is: wissel tussen "oppas zoeken" en "oppassen". */
+export function ModeSwitch() {
+  const { mode, setMode, dual } = useApp();
+  const router = useRouter();
+  if (!dual) return null;
+  return (
+    <div className="grid grid-cols-2 gap-1 rounded-full bg-ink/6 p-1" role="tablist" aria-label="Wat wil je doen?">
+      {([["ouder", "Ik zoek oppas"], ["oppas", "Ik pas op"]] as const).map(([m, label]) => (
+        <button key={m} role="tab" aria-selected={mode === m}
+          className={`min-h-10 rounded-full px-3 text-[13px] font-bold transition ${mode === m ? "bg-card text-ink shadow-card" : "text-ink-soft"}`}
+          onClick={() => { setMode(m); router.push("/"); }}>{label}</button>
+      ))}
     </div>
   );
 }

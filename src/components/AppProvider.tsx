@@ -5,6 +5,8 @@ import type { Backend } from "@/lib/backend/types";
 import { errorMessage } from "@/lib/backend/types";
 import type { Me } from "@/lib/types";
 
+export type Mode = "ouder" | "oppas";
+
 interface Toast { id: number; text: string; tone: "info" | "error" | "push"; url?: string }
 
 interface Ctx {
@@ -18,6 +20,10 @@ interface Ctx {
   /** Voert een actie uit, toont een fout als die er is, verwerkt meldingen en ververst. */
   act: <T>(fn: () => Promise<T>, okText?: string) => Promise<T | undefined>;
   version: number;
+  /** Welke kant van de app je ziet. Wie ouder én oppas is, kan wisselen. */
+  mode: Mode;
+  setMode: (m: Mode) => void;
+  dual: boolean;
 }
 
 const AppCtx = createContext<Ctx | null>(null);
@@ -37,6 +43,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [uid, setUid] = useState<string | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [version, setVersion] = useState(0);
+  const [modePref, setModePref] = useState<Mode | null>(null);
+  useEffect(() => { try { const m = localStorage.getItem("oppas-mode"); if (m === "ouder" || m === "oppas") setModePref(m); } catch { /* */ } }, []);
+  const setMode = useCallback((m: Mode) => { setModePref(m); try { localStorage.setItem("oppas-mode", m); } catch { /* */ } }, []);
+  const dual = !!me?.is_parent && !!me?.is_sitter;
+  const mode: Mode = !me ? "ouder" : dual ? (modePref ?? "ouder") : me.is_sitter ? "oppas" : "ouder";
 
   const toast = useCallback((text: string, tone: Toast["tone"] = "info", url?: string) => {
     const id = Date.now() + Math.random();
@@ -100,8 +111,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [refresh, toast]);
 
   const value = useMemo<Ctx>(() => ({
-    backend: backend as Backend, ready, bootError, me, uid, refresh, toast, act, version,
-  }), [backend, ready, bootError, me, uid, refresh, toast, act, version]);
+    backend: backend as Backend, ready, bootError, me, uid, refresh, toast, act, version, mode, setMode, dual,
+  }), [backend, ready, bootError, me, uid, refresh, toast, act, version, mode, setMode, dual]);
 
   return (
     <AppCtx.Provider value={value}>
