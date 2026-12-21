@@ -1,4 +1,4 @@
--- Oppassen in de Boefjeswijk: schema, Row Level Security en RPC-functies.
+-- Oppassen in de Bouvy Wijk: schema, Row Level Security en RPC-functies.
 -- Draai dit in de Supabase SQL-editor (of met `supabase db push`).
 --
 -- Uitgangspunten
@@ -15,7 +15,7 @@
 
 create table public.app_settings (
   id boolean primary key default true check (id),
-  wijk_name text not null default 'Boefjeswijk',
+  wijk_name text not null default 'Bouvy Wijk',
   sms_enabled boolean not null default false,
   sms_monthly_limit_eur numeric(8,2) not null default 10,
   sms_cost_eur numeric(6,3) not null default 0.09,

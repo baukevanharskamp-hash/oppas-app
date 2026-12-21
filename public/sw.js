@@ -5,7 +5,7 @@ self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("push", (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { data = { title: "Oppassen", body: event.data && event.data.text() }; }
-  const title = data.title || "Oppassen in de Boefjeswijk";
+  const title = data.title || "Oppassen in de Bouvy Wijk";
   event.waitUntil(self.registration.showNotification(title, {
     body: data.body || "",
     icon: "/icon-192.png",

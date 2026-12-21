@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Oppassen in de Boefjeswijk",
+    name: "Oppassen in de Bouvy Wijk",
     short_name: "Oppassen",
     description: "Besloten buurtapp om een oppas te vinden in de wijk.",
     lang: "nl",

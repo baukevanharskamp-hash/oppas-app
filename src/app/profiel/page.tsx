@@ -6,7 +6,7 @@ import { PaymentSettings } from "@/components/Hours";
 import { TourButton } from "@/components/Tour";
 import { useApp, useRpc } from "@/components/AppProvider";
 import { Gate } from "@/components/Gate";
-import { Avatar, Modal, Page, Section } from "@/components/ui";
+import { Avatar, Modal, ModeSwitch, Page, Section } from "@/components/ui";
 import { enablePush, pushSupport } from "@/components/Push";
 import { DEMO } from "@/lib/config";
 import { TAGS, type Channel, type Me } from "@/lib/types";
@@ -22,6 +22,7 @@ function Content() {
   if (!me) return null;
   return (
     <Page title="Profiel">
+      <ModeSwitch />
       <Details me={me} />
       <TourButton />
       {me.is_sitter && <SitterProfile me={me} />}

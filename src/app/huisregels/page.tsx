@@ -1,6 +1,6 @@
 import { Page } from "@/components/ui";
 
-export const metadata = { title: "Huisregels · Oppassen in de Boefjeswijk" };
+export const metadata = { title: "Huisregels · Oppassen in de Bouvy Wijk" };
 
 const RULES = [
   ["Wees betrouwbaar", "Zeg je ja, dan kom je ook. Op tijd, en zoals afgesproken."],

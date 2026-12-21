@@ -7,7 +7,7 @@ import { PgliteRpc } from "../db/pglite-rpc";
 import { Engine, type Senders } from "../engine/engine";
 import type { Backend, Persona } from "./types";
 
-const DB_NAME = "oppas-demo-v1";
+const DB_NAME = "oppas-demo-v2";
 const PERSONA_KEY = "oppas-demo-persona";
 
 export class DemoBackend implements Backend {

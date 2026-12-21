@@ -1,4 +1,4 @@
-# Oppassen in de Boefjeswijk
+# Oppassen in de Bouvy Wijk
 
 Besloten, installeerbare buurtapp (PWA) voor de Bouvy Wijk in Muiden. Ouders die een oppas zoeken en buren die willen oppassen (volwassenen én tieners) vinden elkaar hier. Non-profit: geen commissie, geen betalingen in de app. Na een bevestigde match zien beide kanten elkaars naam, telefoon en e-mail.
 
@@ -85,7 +85,7 @@ Iedereen logt in met een eigen account: met Google of met een code van 6 cijfers
 2. **Supabase → Authentication → Emails → Magic Link.** Zet de code in de mail, bijvoorbeeld:
    `<h2>Je inlogcode: {{ .Token }}</h2><p>Of tik op <a href="{{ .ConfirmationURL }}">deze link</a>.</p>`
    Doe hetzelfde bij "Confirm signup". Zet het onderwerp op iets als "Je inlogcode voor de oppas-app".
-3. **Google Cloud Console** (gratis): maak een project → APIs & Services → OAuth consent screen (External, appnaam "Oppassen in de Boefjeswijk") → Credentials → Create OAuth client ID → Web application. Authorized redirect URI: `https://<jouw-project>.supabase.co/auth/v1/callback`. Kopieer Client ID en Client secret.
+3. **Google Cloud Console** (gratis): maak een project → APIs & Services → OAuth consent screen (External, appnaam "Oppassen in de Bouvy Wijk") → Credentials → Create OAuth client ID → Web application. Authorized redirect URI: `https://<jouw-project>.supabase.co/auth/v1/callback`. Kopieer Client ID en Client secret.
 4. **Supabase → Authentication → Sign In / Providers → Google**: aanzetten en Client ID + secret plakken.
 5. Zet in Vercel `NEXT_PUBLIC_SUPABASE_URL` en `NEXT_PUBLIC_SUPABASE_ANON_KEY` (en de andere variabelen hieronder). Zonder die twee draait de site als demo; de demo is dan alleen te zien na een klik op "Demo bekijken".
 

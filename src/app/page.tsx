@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Eye, Bell, CalendarHeart, ChevronRight, Clock3, Inbox, Plus, Settings2, Smartphone, Sparkles, UserCheck, Users, Zap } from "lucide-react";
 import { useApp, useRpc } from "@/components/AppProvider";
 import { Gate } from "@/components/Gate";
-import { Avatar, Empty, IconButton, ModeSwitch, Page, Section, StatusBadge } from "@/components/ui";
+import { Avatar, Empty, IconButton, Page, Section, StatusBadge } from "@/components/ui";
 import { PushPrompt } from "@/components/Push";
 import { formatSlot, relativeDay, slotInstants, todayLocal } from "@/lib/domain/time";
 import type { Booking, RequestRow, Occurrence } from "@/lib/types";
@@ -57,7 +57,6 @@ function Dashboard() {
         <Link href="/profiel" aria-label="Profiel" className="pressable"><Avatar name={me.first_name} url={me.photo_url} size={44} /></Link>
       </div>}>
 
-      <ModeSwitchMobile />
       <div className="space-y-5 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
       <div className="space-y-5">
       {/* Volgende afspraak als hero */}
@@ -179,8 +178,4 @@ function Tile({ href, Icon, tone, title, sub }: { href: string; Icon: React.Comp
       <span><span className="block font-bold leading-tight">{title}</span><span className="text-[13px] text-ink-soft">{sub}</span></span>
     </Link>
   );
-}
-
-function ModeSwitchMobile() {
-  return <div className="lg:hidden"><ModeSwitch /></div>;
 }

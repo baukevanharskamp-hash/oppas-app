@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  Bell, CalendarDays, ChevronLeft, Clock3, Eye, Flag, Home, Mail, MessageCircle, MessageSquareText, Phone, Plus, Settings2, UserRound, X,
+  ArrowLeftRight, Bell, CalendarDays, ChevronLeft, ChevronRight, Clock3, Eye, Flag, Home, Mail, MessageCircle, MessageSquareText, Phone, Plus, Settings2, UserRound, X,
 } from "lucide-react";
 import { APP_NAME, APP_SUBTITLE } from "@/lib/config";
 import { useApp } from "./AppProvider";
@@ -240,7 +240,6 @@ export function SideNav() {
         <span className="min-w-0"><span className="block truncate text-[15px] font-extrabold leading-tight tracking-tight">{APP_NAME}</span>
           <span className="block truncate text-xs font-semibold text-ink-soft">{APP_SUBTITLE}</span></span>
       </Link>
-      {dual && <div className="mt-6"><ModeSwitch /></div>}
       {mode === "ouder" && (
         <Link href="/verzoek/nieuw" className="pressable btn-primary mt-6 w-full"><Plus size={20} strokeWidth={2.6} />Oppas vragen</Link>
       )}
@@ -254,6 +253,7 @@ export function SideNav() {
           );
         })}
       </nav>
+      {dual && <ModeSwitch compact />}
       <Link href="/profiel" className={`flex items-center gap-3 rounded-2xl p-3 transition ${path.startsWith("/profiel") ? "bg-card shadow-card" : "hover:bg-card/60"}`}>
         <Avatar name={me.first_name} url={me.photo_url} size={40} />
         <span className="min-w-0 flex-1"><span className="block truncate font-bold">{me.first_name}</span><span className="block truncate text-xs text-ink-soft">{me.street}</span></span>
@@ -275,18 +275,37 @@ export function Shell({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Voor wie ouder én oppas is: wissel tussen "oppas zoeken" en "oppassen". */
-export function ModeSwitch() {
+/** Zoals bij Airbnb "Overschakelen naar hosten": wie ouder én oppas is, wisselt via het profiel. */
+export function ModeSwitch({ compact = false }: { compact?: boolean }) {
   const { mode, setMode, dual } = useApp();
   const router = useRouter();
+  const [busy, setBusy] = useState(false);
   if (!dual) return null;
+  const to = mode === "ouder" ? "oppas" : "ouder";
+  const label = to === "oppas" ? "Overschakelen naar oppassen" : "Overschakelen naar oppas zoeken";
+  const go = () => {
+    setBusy(true);
+    setTimeout(() => { setMode(to); router.push("/"); setTimeout(() => setBusy(false), 350); }, 650);
+  };
   return (
-    <div className="grid grid-cols-2 gap-1 rounded-full bg-ink/6 p-1" role="tablist" aria-label="Wat wil je doen?">
-      {([["ouder", "Ik zoek oppas"], ["oppas", "Ik pas op"]] as const).map(([m, label]) => (
-        <button key={m} role="tab" aria-selected={mode === m}
-          className={`min-h-10 rounded-full px-3 text-[13px] font-bold transition ${mode === m ? "bg-card text-ink shadow-card" : "text-ink-soft"}`}
-          onClick={() => { setMode(m); router.push("/"); }}>{label}</button>
-      ))}
-    </div>
+    <>
+      {compact ? (
+        <button onClick={go} className="flex w-full items-center gap-2 rounded-2xl px-4 py-3 text-left text-sm font-bold text-ink-soft hover:bg-card/60 hover:text-ink">
+          <ArrowLeftRight size={18} />{label}
+        </button>
+      ) : (
+        <button onClick={go} className="pressable card flex w-full items-center gap-4 text-left">
+          <span className="icon-tile h-14 w-14 rounded-[20px] bg-ink text-bg"><ArrowLeftRight size={24} /></span>
+          <span className="flex-1"><span className="block text-[17px] font-extrabold tracking-tight">{label}</span>
+            <span className="text-sm text-ink-soft">{to === "oppas" ? "Je rooster, verzoeken voor jou en je uren." : "Oppas vragen, reacties en je afspraken als ouder."}</span></span>
+          <ChevronRight size={20} className="text-ink-soft" />
+        </button>
+      )}
+      {busy && typeof document !== "undefined" && createPortal(
+        <div className="animate-fade fixed inset-0 z-[70] flex flex-col items-center justify-center gap-5 bg-bg">
+          <span className="flex h-20 w-20 animate-pulse items-center justify-center rounded-[28px] grad text-white"><ArrowLeftRight size={34} /></span>
+          <p className="text-xl font-extrabold tracking-tight">{to === "oppas" ? "Je gaat naar oppassen" : "Je gaat naar oppas zoeken"}</p>
+        </div>, document.body)}
+    </>
   );
 }

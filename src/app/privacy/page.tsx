@@ -1,6 +1,6 @@
 import { Page } from "@/components/ui";
 
-export const metadata = { title: "Privacy · Oppassen in de Boefjeswijk" };
+export const metadata = { title: "Privacy · Oppassen in de Bouvy Wijk" };
 
 export default function Privacy() {
   return (
