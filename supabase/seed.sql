@@ -168,5 +168,5 @@ insert into public.invites (token, label, created_by) values
 update public.user_private set iban = 'NL91ABNA0417164300', pay_link = 'https://bunq.me/voorbeeld'
   where user_id = '00000000-0000-4000-8000-000000000d03';
 
--- Demo: bijdrage voor de app staat aan, met een voorbeeld-bunq.me.
-update public.app_settings set fee_since = now() - interval '60 days', bunq_me = 'voorbeeld';
+-- Demo: betalen wordt nagespeeld; voorbeeld-bunq.me voor donaties.
+update public.app_settings set bunq_me = 'voorbeeld', demo = true;

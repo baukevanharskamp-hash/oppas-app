@@ -34,13 +34,19 @@ export const msg = {
   bevestigd: (r: Req, sitter: string): Message => ({
     kind: "bevestigd",
     title: "Oppas bevestigd",
-    body: `${sitter} past op ${when(r)}. Jullie kunnen nu elkaars nummer zien.`,
+    body: `${sitter} past op ${when(r)}. Rond de afspraak af in de app (kleine bijdrage voor de onkosten, zonder winstoogmerk), dan zien jullie elkaars nummer.`,
+    url: `/afspraken`,
+  }),
+  contactOpen: (r: Req): Message => ({
+    kind: "contact_open",
+    title: "Afspraak helemaal rond",
+    body: `${r.parent_first_name ?? "De ouder"} heeft de afspraak van ${when(r)} afgerond. Je ziet nu telefoon en adres bij Afspraken.`,
     url: `/afspraken`,
   }),
   bevestigdKopie: (r: Req, child: string): Message => ({
     kind: "kopie_bevestigd",
     title: `${child} heeft een oppasafspraak`,
-    body: `${child} past op bij ${r.parent_first_name ?? "een buur"} op ${when(r)}. Contactgegevens staan bij Afspraken.`,
+    body: `${child} past op bij ${r.parent_first_name ?? "een buur"} op ${when(r)}. Contactgegevens komen bij Afspraken zodra de afspraak helemaal rond is.`,
     url: `/afspraken`,
   }),
   /** Algemene kopie aan de gekoppelde ouder van een tiener. */

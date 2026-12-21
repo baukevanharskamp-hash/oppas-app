@@ -267,6 +267,14 @@ export class Engine {
         }
         return;
       }
+      case "contact_unlocked": {
+        const ctx = await this.svc<Json>("svc_booking_context", { p_request: p.request_id, p_booking: null });
+        const r = ctx.request;
+        const sitters = [...new Set((ctx.bookings as Json[]).filter((b) => b.status === "bevestigd" || b.status === "afgerond").map((b) => b.sitter_id as string))];
+        // Tieners: hun gekoppelde ouder krijgt automatisch een kopie.
+        await this.notify(sitters, msg.contactOpen(r), { requestId: r.id, dedupe: `contact_open:${r.id}` }, now);
+        return;
+      }
       case "proposal_declined": {
         const ctx = await this.svc<Json>("svc_booking_context", { p_request: p.request_id, p_booking: null });
         const r = ctx.request;

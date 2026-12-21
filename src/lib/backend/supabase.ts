@@ -55,6 +55,20 @@ export class SupabaseBackend implements Backend {
     try { await fetch("/api/process", { method: "POST", headers: await this.authHeader() }); } catch { /* */ }
   }
 
+  async startPayment(requestId: string) {
+    const res = await fetch("/api/betalen", { method: "POST", headers: { ...(await this.authHeader()), "Content-Type": "application/json" }, body: JSON.stringify({ request_id: requestId }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.checkout) throw new Error(data.error || "Betalen lukt nu even niet.");
+    return data.checkout as string;
+  }
+
+  async checkPayments() {
+    try {
+      const res = await fetch("/api/betalen/check", { method: "POST", headers: await this.authHeader() });
+      return !!(await res.json()).paid;
+    } catch { return false; }
+  }
+
   async signOut() { await this.client.auth.signOut(); this.uid = null; localStorage.removeItem(LOGIN_AT); }
 
   async deleteAccount() {

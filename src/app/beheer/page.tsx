@@ -36,6 +36,7 @@ function Admin() {
   const pending = data.members.filter((m) => m.status === "pending").length;
   return (
     <Page title="Beheer" back="/" wide>
+      <Counts d={data} />
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
         {TABS.map((t) => (
           <button key={t} className={`${tab === t ? "chip-on" : "chip"} shrink-0`} onClick={() => setTab(t)}>
@@ -306,40 +307,69 @@ function Kpi({ label, value, sub }: { label: string; value: string; sub: string 
 }
 
 interface AdminFees {
-  fee_eur: number; bunq_me: string;
-  parents: { id: string; first_name: string; code: string; open_count: number; open_amount: number; paid_count: number; paid_amount: number }[];
+  settings: { price: number; bundle: number; bundle_after: number; bunq_me: string };
+  total_paid: number; paid_count: number; unlocks: number;
+  recent: { created_at: string; amount: number; credits: number; status: string; first_name: string | null }[];
 }
 
 function Fees() {
   const { backend, act } = useApp();
   const q = useRpc<AdminFees>("admin_fees");
-  const [fee, setFee] = useState<string | null>(null);
-  const [bunq, setBunq] = useState<string | null>(null);
+  const [f, setF] = useState<Record<string, string> | null>(null);
   if (!q.data) return <Spinner />;
   const d = q.data;
+  const v = f ?? { price: String(d.settings.price).replace(".", ","), bundle: String(d.settings.bundle), after: String(d.settings.bundle_after), bunq: d.settings.bunq_me };
+  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...v, [k]: e.target.value });
   const eur = (n: number) => `€${Number(n).toFixed(2).replace(".", ",")}`;
-  const open = d.parents.filter((p) => Number(p.open_count) > 0);
-  const totalPaid = d.parents.reduce((t, p) => t + Number(p.paid_amount), 0);
+  const num = (x: string) => Number(x.replace(",", ".")) || 0;
   return (
     <Section title="Bijdragen voor de app">
-      <div className="card space-y-3">
-        <p className="text-sm text-ink-soft">Ouders zien na elke geslaagde oppasbeurt een betaalknop met hun eigen code. bunq laat de app niet weten wat er binnenkomt: zie je een betaling met een code, vink die ouder dan hieronder af. Jijzelf als beheerder betaalt niets.</p>
-        <div className="grid grid-cols-2 gap-3">
-          <label><span className="label">Per geslaagde beurt (€, 0 = uit)</span><input className="input" inputMode="decimal" value={fee ?? String(d.fee_eur).replace(".", ",")} onChange={(e) => setFee(e.target.value)} /></label>
-          <label><span className="label">Jouw bunq.me-naam</span><input className="input" placeholder="bunq.me/…" value={bunq ?? d.bunq_me} onChange={(e) => setBunq(e.target.value)} /></label>
-        </div>
-        <button className="btn-ink w-full" onClick={() => act(() => backend.call("admin_set_fee", { p_fee: Number((fee ?? String(d.fee_eur)).replace(",", ".")) || 0, p_bunq_me: bunq ?? d.bunq_me }), "Opgeslagen.")}>Opslaan</button>
-        {!d.bunq_me && <p className="text-sm font-semibold text-coral">Zonder bunq.me-naam zien ouders geen betaalknop.</p>}
+      <div className="grid grid-cols-3 gap-3">
+        {([["Binnen", eur(d.total_paid)], ["Betalingen", String(d.paid_count)], ["Afspraken rond", String(d.unlocks)]] as const).map(([l, n]) => (
+          <div key={l} className="card p-3"><p className="font-display text-2xl font-extrabold">{n}</p><p className="text-sm text-ink-soft">{l}</p></div>
+        ))}
       </div>
-      <p className="px-1 text-sm text-ink-soft">Totaal binnen: <strong className="text-ink">{eur(totalPaid)}</strong></p>
-      {open.length === 0 ? <Empty>Er staat niets open.</Empty> : open.map((p) => (
-        <div key={p.id} className="card flex flex-wrap items-center gap-3">
-          <span className="flex-1"><span className="block font-bold">{p.first_name} · {eur(p.open_amount)}</span>
-            <span className="text-sm text-ink-soft">{p.open_count} {Number(p.open_count) === 1 ? "beurt" : "beurten"} open · code <strong>{p.code}</strong></span></span>
-          <button className="btn-ink" onClick={() => act(() => backend.call("admin_mark_fees", { p_parent: p.id, p_status: "betaald" }), "Afgevinkt.")}>Betaald</button>
-          <button className="btn-ghost" onClick={() => act(() => backend.call("admin_mark_fees", { p_parent: p.id, p_status: "kwijtgescholden" }), "Kwijtgescholden.")}>Laat maar</button>
+      <div className="card space-y-3">
+        <p className="text-sm text-ink-soft">Na een bevestigde afspraak rondt de ouder af met een kleine bijdrage via iDEAL (Mollie). Pas dan zien ouder en oppas elkaars nummer en adres. Betalingen worden automatisch herkend. De eerste keren per stuk, daarna per bundel. Jouw eigen afspraken zijn altijd gratis. Zet de prijs op 0 zolang Mollie nog niet is ingesteld.</p>
+        <div className="grid grid-cols-3 gap-3">
+          <label><span className="label">Prijs per afspraak (€)</span><input className="input" inputMode="decimal" value={v.price} onChange={set("price")} /></label>
+          <label><span className="label">Per stuk, eerste</span><input className="input" inputMode="numeric" value={v.after} onChange={set("after")} /></label>
+          <label><span className="label">Daarna bundel van</span><input className="input" inputMode="numeric" value={v.bundle} onChange={set("bundle")} /></label>
+        </div>
+        <label className="block"><span className="label">Jouw bunq.me-naam (voor vrijwillige donaties)</span><input className="input" placeholder="bunq.me/…" value={v.bunq} onChange={set("bunq")} /></label>
+        <button className="btn-ink w-full" onClick={() => act(() => backend.call("admin_set_fee", { p_price: num(v.price), p_bundle: Math.round(num(v.bundle)) || 3, p_bundle_after: Math.round(num(v.after)), p_bunq_me: v.bunq }), "Opgeslagen.")}>Opslaan</button>
+      </div>
+      {d.recent.length > 0 && (
+        <div className="card divide-y divide-line p-0">
+          {d.recent.map((p, i) => (
+            <div key={i} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+              <span><strong>{p.first_name ?? "?"}</strong> · {p.credits > 1 ? `${p.credits} afspraken` : "1 afspraak"}</span>
+              <span className="text-ink-soft">{new Date(p.created_at).toLocaleDateString("nl-NL")}</span>
+              <span className={p.status === "paid" ? "font-bold text-mint" : "text-ink-soft"}>{eur(p.amount)} {p.status === "paid" ? "betaald" : p.status}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </Section>
+  );
+}
+
+function Counts({ d }: { d: Overview }) {
+  const active = d.members.filter((m) => m.status === "active");
+  const tiles: [string, number, string][] = [
+    ["Oppassers", active.filter((m) => m.is_sitter).length, "bg-mint"],
+    ["Zoeken een oppas", active.filter((m) => m.is_parent).length, "bg-sun"],
+    ["Allebei", active.filter((m) => m.is_parent && m.is_sitter).length, "bg-sky"],
+    ["Wacht op ouder", d.members.filter((m) => m.status === "pending").length, "bg-card-2"],
+  ];
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {tiles.map(([label, n, bg]) => (
+        <div key={label} className={`rounded-[18px] border-[2.5px] border-ink p-3 shadow-[var(--shadow)] ${bg}`}>
+          <p className="font-display text-3xl font-extrabold leading-none">{n}</p>
+          <p className="mt-1 text-sm font-semibold">{label}</p>
         </div>
       ))}
-    </Section>
+    </div>
   );
 }

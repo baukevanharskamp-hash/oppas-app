@@ -60,7 +60,7 @@ Keuzes die ik heb gemaakt (makkelijk aan te passen):
 
 ### Environment-variabelen
 
-Zie `.env.example`. Kort: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (alleen server), `APP_URL`, `CRON_SECRET`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `RESEND_API_KEY`, `EMAIL_FROM`, `SMS_ENABLED`, `SMS_PROVIDER`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`, `NEXT_PUBLIC_DEMO_MODE`, `NEXT_PUBLIC_FEATURE_BIJDRAGE`, `NEXT_PUBLIC_BIJDRAGE_URL`, `NEXT_PUBLIC_BIJDRAGE_TEKST`.
+Zie `.env.example`. Kort: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (alleen server), `APP_URL`, `CRON_SECRET`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `RESEND_API_KEY`, `EMAIL_FROM`, `SMS_ENABLED`, `SMS_PROVIDER`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`, `NEXT_PUBLIC_DEMO_MODE`, `MOLLIE_API_KEY`.
 
 ## Kosten per maand (schatting, december 2026)
 
@@ -108,16 +108,20 @@ Bij aanmelden vul je postcode en huisnummer in; straat en plaats komen uit de BA
 - **Beheer, tab Oppassers.** Per oppas: hoe vaak gevraagd, ja/nee, geen reactie, gekozen, nagekomen, zelf afgezegd, mediane reactietijd, feedback en meldingen. Ook zichtbaar (alleen voor de beheerder) bij het kiezen uit reacties.
 - **Voorrang beheerder.** Heeft de beheerder een open verzoek dat overlapt, dan krijgen oppassers die daar nog niet op reageerden een gelijktijdig verzoek van een ander pas na `admin_priority_minutes` (standaard 30, instelbaar in Beheer, 0 = uit). Verzoeken van de beheerder staan bovenaan in de inbox.
 
-## Verdienmodel (staat uit)
+## Bijdrage voor de app
 
-De app is en blijft zonder commissie en zonder betalingen in de app. Wil je je uren ooit terugverdienen, dan zijn dit soepele opties die passen bij een buurtapp:
+De app is zonder winstoogmerk; de bijdrage dekt alleen onkosten zoals hosting en aanpassingen.
 
-1. **Vrijwillige bijdrage na de eerste oppas** (ingebouwd, staat uit). Na de eerste bevestigde oppas van een gezin vraagt de app één keer vriendelijk om een kleine bijdrage via een externe betaallink (Tikkie of bunq.me). Aanzetten: `NEXT_PUBLIC_FEATURE_BIJDRAGE=true` en `NEXT_PUBLIC_BIJDRAGE_URL=<jouw link>`. Er gaat geen geld door de app.
-2. **Oppastegoed voor de beheerder.** Bijvoorbeeld: elk huishouden dat de app gebruikt, past één keer per jaar gratis op bij de beheerder. Dat kan zonder code, als huisregel.
-3. **Jaarlijkse buurtbijdrage** (bv. € 5 per huishouden per jaar) via de buurtvereniging, voor sms-kosten en een domeinnaam.
+- Vóór een match gaat het nergens over betalen. Kiest een ouder een oppas en staat de afspraak, dan krijgt de ouder de melding dat er een oppas is en rondt de afspraak af met een kleine bijdrage (standaard €1).
+- Pas daarna zien ouder en oppas elkaars telefoon, e-mail en adres. Dit zit in RLS: `can_see_contact` en `can_see_address` eisen naast een bevestigde boeking ook `is_unlocked(request_id)`.
+- De eerste 3 keer per stuk, daarna per bundel van 3 (tegoed). Instelbaar in Beheer → Bijdragen. Prijs 0 = alles gratis. Afspraken van de beheerder zijn altijd gratis.
+- Betalen gaat via iDEAL bij Mollie (`/api/betalen`). De webhook (`/api/mollie`) haalt de status zelf op bij Mollie en zet tegoed en ontgrendeling automatisch (`svc_payment_status`, idempotent). Geen handwerk.
+- Na 3 geslaagde afspraken vraagt de app één keer om een vrijwillige donatie (zelf gekozen bedrag) via bunq.me. Onder Profiel staat een rustige doneerknop.
 
-Let op: zodra je er geld aan verdient, is Vercel Hobby officieel niet meer toegestaan. Gratis alternatieven die dat wel toestaan: Netlify (gratis plan) of Cloudflare (Workers/Pages, gratis plan). De app is een standaard Next.js-app en draait daar ook.
+**Instellen.** Maak een Mollie-account (iDEAL), zet de live API-sleutel als `MOLLIE_API_KEY` in Vercel (Settings → Environment Variables) en deploy opnieuw. Zet daarna in Beheer → Bijdragen de prijs op €1 en vul je bunq.me-naam in. Zolang de prijs 0 is, werkt alles zoals vóór de bijdrage.
+
+Let op: met inkomsten is Vercel Hobby officieel niet meer toegestaan. Gratis alternatieven die dat wel toestaan: Netlify of Cloudflare. De app is een standaard Next.js-app en draait daar ook.
 
 ## Nog niet in versie 1
 
-Betalen, chatten in de app, openbare sterren, een kaart, andere wijken.
+Chatten in de app, openbare sterren, een kaart, andere wijken.

@@ -4,6 +4,8 @@ import { freshDb } from "./pg";
 
 export async function setup() {
   const db = await freshDb();
+  // Ontgrendelen staat in de meeste tests uit; tests/fees.test.ts zet het aan.
+  await db.query("update app_settings set unlock_price_eur = 0");
   const rpc = new PgliteRpc(db);
   await rpc.loadSignatures();
   const sent: { channel: string; to: string; title: string }[] = [];

@@ -6,6 +6,8 @@ import { SUPABASE_URL, VAPID_PUBLIC_KEY } from "@/lib/config";
 
 const env = (k: string) => process.env[k] ?? "";
 
+export const appUrl = () => env("APP_URL") || (env("VERCEL_PROJECT_PRODUCTION_URL") ? `https://${env("VERCEL_PROJECT_PRODUCTION_URL")}` : "http://localhost:3000");
+
 export function adminClient(): SupabaseClient {
   const key = env("SUPABASE_SERVICE_ROLE_KEY");
   if (!SUPABASE_URL || !key) throw new Error("SUPABASE_SERVICE_ROLE_KEY ontbreekt");
@@ -88,8 +90,7 @@ export function serverEngine() {
     if (error) throw new Error(`${fn}: ${error.message}`);
     return data as T;
   };
-  const appUrl = env("APP_URL") || (env("VERCEL_PROJECT_PRODUCTION_URL") ? `https://${env("VERCEL_PROJECT_PRODUCTION_URL")}` : "http://localhost:3000");
-  return { engine: new Engine(svc, makeSenders(admin), appUrl), admin };
+  return { engine: new Engine(svc, makeSenders(admin), appUrl()), admin };
 }
 
 /** Haalt de gebruiker uit de Authorization-header (Supabase-JWT). */

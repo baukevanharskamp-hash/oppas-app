@@ -1,15 +1,11 @@
 "use client";
-// Bijdrage voor de app: €1 per geslaagde oppasbeurt (ouder betaalt via bunq.me) en,
-// na drie geslaagde beurten, één keer de vraag om een vrijwillige bijdrage.
+// Kleine bijdrage voor de app: na een bevestigde afspraak betaalt de ouder (iDEAL via Mollie) om
+// elkaars contactgegevens te zien. Daarnaast: doneren via bunq.me, en na drie geslaagde beurten één keer de vraag.
 import { useState } from "react";
-import { Heart, Wallet } from "lucide-react";
+import { Heart } from "lucide-react";
 import { useApp, useRpc } from "./AppProvider";
-import { formatDate } from "@/lib/domain/time";
 
-export interface MyFees {
-  fee_eur: number; bunq_me: string; code: string; open_amount: number; donation_due: boolean;
-  open: { booking_id: string; date: string; sitter_first_name: string; amount: number }[];
-}
+export interface MyFees { bunq_me: string; code: string; donation_due: boolean }
 
 const eur = (n: number) => `€${Number(n).toFixed(2).replace(".", ",")}`;
 export const bunqLink = (name: string, amount: number, desc: string) =>
@@ -19,27 +15,7 @@ export function FeeCards() {
   const { me } = useApp();
   const fees = useRpc<MyFees>(me?.is_parent ? "my_fees" : null);
   if (!fees.data) return null;
-  return <><FeeCard f={fees.data} /><DonationCard f={fees.data} /></>;
-}
-
-function FeeCard({ f }: { f: MyFees }) {
-  if (!f.open.length || !f.bunq_me) return null;
-  const n = f.open.length;
-  const total = Number(f.open_amount);
-  return (
-    <div className="card space-y-3">
-      <div className="flex items-center gap-3">
-        <span className="icon-tile bg-sun text-ink"><Wallet size={22} /></span>
-        <span className="flex-1"><span className="block font-display font-extrabold">Bijdrage voor de app</span>
-          <span className="text-sm text-ink-soft">{eur(Number(f.fee_eur))} per geslaagde oppasbeurt · {n} {n === 1 ? "beurt" : "beurten"}</span></span>
-        <span className="font-display text-2xl font-extrabold">{eur(total)}</span>
-      </div>
-      <p className="text-sm text-ink-soft">{f.open.map((o) => `${formatDate(o.date)} (${o.sitter_first_name})`).join(" · ")}</p>
-      <a className="btn-primary w-full" href={bunqLink(f.bunq_me, total, `${f.code} oppas-app`)} target="_blank" rel="noopener noreferrer">
-        Betaal {eur(total)} met bunq.me</a>
-      <p className="text-xs text-ink-soft">Laat de omschrijving <strong>{f.code}</strong> staan, dan weet de beheerder dat het van jou is en vinkt het af. Dit is alleen voor de app; de oppas betaal je zelf.</p>
-    </div>
-  );
+  return <DonationCard f={fees.data} />;
 }
 
 function DonationCard({ f }: { f: MyFees }) {
@@ -88,6 +64,40 @@ export function DonateSection() {
           <a className={`btn-ink ${value < 0.5 ? "pointer-events-none opacity-50" : ""}`} href={bunqLink(f.bunq_me, value, `Donatie ${f.code}`)} target="_blank" rel="noopener noreferrer">Via bunq.me</a>
         </div>
       )}
+    </div>
+  );
+}
+
+interface Offer { balance: number; credits: number; amount: number; price: number; demo: boolean }
+
+/** Afspraak staat: voor een kleine bijdrage zie je elkaars contactgegevens. */
+export function UnlockCard({ requestId, sitter }: { requestId: string; sitter: string }) {
+  const { backend, act, toast, refresh } = useApp();
+  const offer = useRpc<Offer>("my_unlock_offer");
+  const [busy, setBusy] = useState(false);
+  const o = offer.data;
+  if (!o) return null;
+  const price = Number(o.amount);
+  async function pay() {
+    setBusy(true);
+    try {
+      if (o!.balance > 0) { await act(() => backend.call("unlock_request", { p_request: requestId }), "Gelukt! Je ziet nu de contactgegevens."); return; }
+      if (o!.demo || !backend.startPayment) { await act(() => backend.call("demo_pay", { p_request: requestId }), "Betaald (demo). Je ziet nu de contactgegevens."); return; }
+      window.location.href = await backend.startPayment(requestId);
+    } catch (e) { toast(e instanceof Error ? e.message : "Betalen lukt nu even niet.", "error"); }
+    finally { setBusy(false); await refresh(); }
+  }
+  return (
+    <div className="space-y-2 rounded-[16px] border-2 border-ink bg-sun/20 p-3">
+      <p className="font-display font-extrabold">Top, {sitter} komt oppassen!</p>
+      <p className="text-sm">
+        {o.balance > 0
+          ? `Je hebt nog ${o.balance} keer tegoed. Gebruik er één, dan zien jullie elkaars nummer en adres.`
+          : `Rond de afspraak af met ${eur(price)}${o.credits > 1 ? ` (tegoed voor ${o.credits} afspraken)` : ""}. Dan zien jullie elkaars nummer en adres. De oppas zelf betaal je gewoon onderling.`}
+      </p>
+      <button className="btn-primary w-full" disabled={busy} onClick={pay}>
+        {busy ? "Even bezig…" : o.balance > 0 ? "Gebruik tegoed" : `Afronden voor ${eur(price)} met iDEAL`}</button>
+      <p className="text-xs text-ink-soft">Deze app is gemaakt door een buurtgenoot, zonder winstoogmerk. De bijdrage dekt alleen de onkosten, zoals hosting en aanpassingen.</p>
     </div>
   );
 }
