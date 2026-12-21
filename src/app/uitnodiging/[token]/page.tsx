@@ -13,7 +13,7 @@ import { ageOn } from "@/lib/domain/matching";
 import { todayLocal } from "@/lib/domain/time";
 import type { Channel } from "@/lib/types";
 
-interface Invite { valid: boolean; label?: string; for_minor?: boolean; wijk?: string; guardian_first_name?: string | null; streets?: { id: string; name: string }[] }
+interface Invite { valid: boolean; label?: string; for_minor?: boolean; wijk?: string; guardian_first_name?: string | null; streets?: { id: string; name: string; outside?: boolean }[] }
 
 const PRESETS = [
   { label: "Doordeweeks na school", days: [1, 2, 3, 4, 5], start: "15:00", end: "18:00" },
@@ -98,6 +98,7 @@ export default function InvitePage() {
                 const on = role.parent === val.parent && role.sitter === val.sitter;
                 return <button key={label as string} className={`card w-full text-left text-lg font-semibold ${on ? "ring-2 ring-coral" : ""}`} onClick={() => setRole(val)}>{label as string}</button>;
               })}
+              <p className="text-sm text-ink-soft">Oppas vragen kan als je in de wijk woont. Oppassen mag ook als je erbuiten woont.</p>
               <p className="text-sm text-ink-soft">Ben je 12–17 en wil je oppassen? Vraag je ouder/verzorger om een uitnodiging voor jou te maken in de app.</p>
             </>
           )}
@@ -113,7 +114,7 @@ export default function InvitePage() {
             <label className="col-span-2"><span className="label">Geboortedatum 🔒 (anderen zien alleen je leeftijd)</span><input type="date" className="input" value={f.birth} max={todayLocal()} onChange={set("birth")} /></label>
             <label><span className="label">Telefoon 🔒</span><input className="input" type="tel" value={f.phone} onChange={set("phone")} placeholder="06…" autoComplete="tel" /></label>
             <label><span className="label">E-mail 🔒</span><input className="input" type="email" value={f.email || email} onChange={set("email")} autoComplete="email" /></label>
-            <label><span className="label">Straat</span><select className="input" value={f.street} onChange={set("street")}><option value="">Kies…</option>{inv.streets?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+            <label><span className="label">Straat</span><select className="input" value={f.street} onChange={set("street")}><option value="">Kies…</option>{inv.streets?.filter((s) => !role.parent || !s.outside).map((s) => <option key={s.id} value={s.id}>{s.outside ? `${s.name} (alleen oppassen)` : s.name}</option>)}</select></label>
             <label><span className="label">Huisnummer 🔒</span><input className="input" value={f.house} onChange={set("house")} /></label>
           </div>
           <p className="text-xs text-ink-soft">🔒 Privé. Pas na een bevestigde afspraak zien jij en de ander elkaars naam, telefoon en e-mail; de oppas krijgt dan het huisnummer.</p>

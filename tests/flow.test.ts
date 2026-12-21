@@ -176,6 +176,20 @@ describe("kiezen, bevestigen en daarna", () => {
 });
 
 describe("onboarding en account", () => {
+  test("buiten de wijk: wel oppassen, geen oppas vragen", async () => {
+    const inv = await ctx.as<Row>(null, "check_invite", { p_token: "demo-uitnodiging" });
+    const out = inv.streets.find((s: Row) => s.outside);
+    expect(out?.name).toBe("Buiten de wijk");
+    const u = "00000000-0000-4000-8000-0000000000ba";
+    await ctx.db.query("insert into auth.users(id) values ($1)", [u]);
+    const base = { p_token: "demo-uitnodiging", p_first_name: "Kim", p_last_name: "B", p_birthdate: "1995-01-01",
+      p_phone: "", p_email: "", p_street_id: out.id, p_house_number: "", p_is_sitter: true };
+    await expect(ctx.as(u, "accept_invite", { ...base, p_is_parent: true })).rejects.toThrow(/in de wijk/);
+    await ctx.as(u, "accept_invite", { ...base, p_is_parent: false });
+    await expect(ctx.as(u, "update_profile", { p_first_name: "Kim", p_last_name: "B", p_phone: "", p_email: "",
+      p_street_id: out.id, p_house_number: "", p_is_parent: true, p_is_sitter: true, p_photo_url: "" })).rejects.toThrow(/in de wijk/);
+  });
+
   test("uitnodiging gebruiken, tiener aanmelden via ouder, goedkeuren", async () => {
     const inv = await ctx.as<Row>(null, "check_invite", { p_token: "demo-uitnodiging" });
     expect(inv.valid).toBe(true);

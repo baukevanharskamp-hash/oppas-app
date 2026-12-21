@@ -29,8 +29,11 @@ insert into public.app_settings default values;
 create table public.streets (
   id uuid primary key default gen_random_uuid(),
   name text not null unique,
-  active boolean not null default true
+  active boolean not null default true,
+  -- Buiten de wijk: alleen voor oppassers. Wie oppas vraagt, woont in een straat van de wijk.
+  outside boolean not null default false
 );
+insert into public.streets (name, outside) values ('Buiten de wijk', true);
 
 create table public.households (
   id uuid primary key default gen_random_uuid(),
@@ -489,7 +492,7 @@ begin
     'for_minor', v.for_minor,
     'wijk', (select wijk_name from app_settings),
     'guardian_first_name', (select first_name from profiles where id = v.guardian_id),
-    'streets', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'name', name) order by name)
+    'streets', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'name', name, 'outside', outside) order by outside, name)
                          from streets where active), '[]'::jsonb));
 end $$;
 
@@ -526,6 +529,9 @@ begin
     p_is_sitter := true;
   end if;
   if not (p_is_parent or p_is_sitter) then raise exception 'Kies minstens één rol.'; end if;
+  if p_is_parent and (select outside from streets where id = p_street_id) then
+    raise exception 'Oppas vragen kan alleen als je in de wijk woont. Woon je erbuiten, kies dan alleen oppassen.';
+  end if;
 
   v_household := v.household_id;
   if v_household is null then
@@ -611,6 +617,9 @@ begin
   if v_minor then p_is_parent := false; p_is_sitter := true; end if;
   if not (p_is_parent or p_is_sitter) then raise exception 'Kies minstens één rol.'; end if;
   if not exists (select 1 from streets where id = p_street_id) then raise exception 'Onbekende straat.'; end if;
+  if p_is_parent and (select outside from streets where id = p_street_id) then
+    raise exception 'Oppas vragen kan alleen als je in de wijk woont. Woon je erbuiten, kies dan alleen oppassen.';
+  end if;
   update profiles set first_name = trim(p_first_name), street_id = p_street_id,
     is_parent = p_is_parent, is_sitter = p_is_sitter, photo_url = nullif(p_photo_url, '')
     where id = v_uid;
@@ -661,7 +670,7 @@ $$;
 
 create or replace function public.list_streets() returns jsonb
 language sql stable security invoker set search_path = public as $$
-  select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name) order by name), '[]') from streets where active
+  select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'outside', outside) order by outside, name), '[]') from streets where active
 $$;
 
 -- ---------------------------------------------------------------- beschikbaarheid
@@ -714,6 +723,9 @@ declare v_uid uuid := require_member(); v_id uuid; d date; v_n int := 0;
 begin
   if not (select is_parent from profiles where id = v_uid) then
     raise exception 'Alleen ouders kunnen een oppas vragen.';
+  end if;
+  if (select s.outside from profiles p join streets s on s.id = p.street_id where p.id = v_uid) then
+    raise exception 'Oppas vragen kan alleen als je in de wijk woont. Woon je erbuiten, kies dan alleen oppassen.';
   end if;
   if p_start_date < current_date then raise exception 'Kies een datum vanaf vandaag.'; end if;
   if p_start_time = p_end_time then raise exception 'Begin- en eindtijd zijn gelijk.'; end if;
