@@ -198,6 +198,7 @@ export function BottomNav() {
   const left = [{ href: "/", label: "Start", Icon: Home }, { href: "/afspraken", label: "Afspraken", Icon: CalendarDays }];
   const right = [
     ...(mode === "oppas" ? [{ href: "/beschikbaarheid", label: "Rooster", Icon: Clock3 }] : []),
+    ...(!me.is_parent && !me.is_sitter ? [{ href: "/kinderen", label: "Meekijken", Icon: Eye }] : []),
     { href: "/profiel", label: "Profiel", Icon: UserRound },
   ];
   const Tab = ({ href, label, Icon }: (typeof left)[number]) => {
@@ -212,7 +213,7 @@ export function BottomNav() {
     <nav className="fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(env(safe-area-inset-bottom),12px)] lg:hidden">
       <div className="mx-auto flex max-w-md items-center gap-1 rounded-[24px] border-[2.5px] border-ink bg-card p-1.5 shadow-float">
         {left.map((t) => <Tab key={t.href} {...t} />)}
-        {mode === "ouder" && (
+        {mode === "ouder" && me.is_parent && (
           <Link href="/verzoek/nieuw" aria-label="Oppas vragen" className="pressable grad mx-1 flex h-14 w-14 shrink-0 -rotate-3 items-center justify-center rounded-[18px] border-[2.5px] border-ink text-white shadow-card">
             <Plus size={28} strokeWidth={2.6} />
           </Link>
@@ -268,7 +269,7 @@ export function SideNav() {
         <span className="min-w-0"><span className="block truncate text-[15px] font-extrabold leading-tight tracking-tight">{APP_NAME}</span>
           <span className="block truncate text-xs font-semibold text-ink-soft">{APP_SUBTITLE}</span></span>
       </Link>
-      {mode === "ouder" && (
+      {mode === "ouder" && me.is_parent && (
         <Link href="/verzoek/nieuw" className="pressable btn-primary mt-6 w-full"><Plus size={20} strokeWidth={2.6} />Oppas vragen</Link>
       )}
       <nav className="mt-6 flex flex-1 flex-col gap-1">

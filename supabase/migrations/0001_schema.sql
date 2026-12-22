@@ -673,7 +673,7 @@ begin
     p_is_parent := false;
     p_is_sitter := true;
   end if;
-  if not (p_is_parent or p_is_sitter) then raise exception 'Kies minstens één rol.'; end if;
+  -- Geen rol mag: dan kijk je alleen mee met je kind (ouder van een oppasser).
   if p_is_parent then perform require_area(p_postcode, p_street_id); end if;
 
   v_household := v.household_id;
@@ -763,7 +763,7 @@ begin
   if v_uid is null then raise exception 'Log eerst in.'; end if;
   v_minor := member_age(v_uid) < 18;
   if v_minor then p_is_parent := false; p_is_sitter := true; end if;
-  if not (p_is_parent or p_is_sitter) then raise exception 'Kies minstens één rol.'; end if;
+  -- Geen rol mag: dan kijk je alleen mee met je kind (ouder van een oppasser).
   if p_street_name is not null then p_street_id := coalesce(street_for(p_street_name), p_street_id); end if;
   if not exists (select 1 from streets where id = p_street_id) then raise exception 'Onbekende straat.'; end if;
   -- Geen nieuwe postcode meegegeven: de bewaarde geldt.

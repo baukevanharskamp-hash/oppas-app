@@ -98,10 +98,11 @@ export function Onboarding({ token }: { token: string }) {
             {inv.for_minor && ` ${inv.guardian_first_name ?? "Je ouder"} heeft je uitgenodigd om op te passen. ${inv.guardian_first_name ?? "Je ouder"} kijkt mee. Ben je jonger dan 16, dan keurt ${inv.guardian_first_name ?? "je ouder"} je account eerst goed.`}</p>
           {!inv.for_minor && (
             <>
-              {[["Ik zoek een oppas", { parent: true, sitter: false }], ["Ik wil oppassen", { parent: false, sitter: true }], ["Allebei", { parent: true, sitter: true }]].map(([label, v]) => {
-                const val = v as typeof role;
+              {([["Ik zoek een oppas", "", { parent: true, sitter: false }], ["Ik wil oppassen", "", { parent: false, sitter: true }], ["Allebei", "", { parent: true, sitter: true }],
+                ["Ik ben ouder van een oppasser", "Je kind wil oppassen. Jij maakt de uitnodiging, keurt het account goed en kijkt mee.", { parent: false, sitter: false }]] as const).map(([label, sub, val]) => {
                 const on = role.parent === val.parent && role.sitter === val.sitter;
-                return <button key={label as string} className={`card w-full text-left text-lg font-semibold ${on ? "ring-2 ring-coral" : ""}`} onClick={() => setRole(val)}>{label as string}</button>;
+                return <button key={label} className={`card w-full text-left ${on ? "ring-2 ring-coral" : ""}`} onClick={() => setRole({ ...val })}>
+                  <span className="block text-lg font-semibold">{label}</span>{sub && <span className="mt-0.5 block text-sm text-ink-soft">{sub}</span>}</button>;
               })}
               <p className="text-sm text-ink-soft">Oppas vragen kan als je in de wijk woont. Oppassen mag ook als je erbuiten woont.</p>
               <p className="text-sm text-ink-soft">Ben je 12 tot 16 en wil je oppassen? Vraag je ouder/verzorger om in de app een uitnodiging voor jou te maken. Vanaf 16 meld je je gewoon zelf aan.</p>

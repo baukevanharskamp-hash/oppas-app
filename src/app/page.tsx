@@ -44,7 +44,8 @@ function Dashboard() {
 
   const upcoming = (bookings.data ?? []).filter((b) => b.date >= today && (b.status === "bevestigd" || b.status === "voorgesteld")
     && (mode === "oppas" ? b.role === "oppas" : b.role !== "oppas")).slice(0, 4);
-  const isParent = mode === "ouder", isSitter = mode === "oppas";
+  const isParent = mode === "ouder" && me.is_parent, isSitter = mode === "oppas" && me.is_sitter;
+  const watcher = !me.is_parent && !me.is_sitter;
   const openReqs = (mine.data ?? []).filter((r) => r.status === "open" && r.occurrences?.some((o) => o.date >= today && o.status === "open"));
   const pendingKids = me.children.filter((c) => !c.approved);
   const todo = (inbox.data ?? []).filter((i) => i.proposed || !i.my_answer);
@@ -61,7 +62,7 @@ function Dashboard() {
       <div className="space-y-5 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
       <div className="space-y-5 lg:space-y-3">
       {/* Op de computer staan twee kolommen naast elkaar: geef de linker dezelfde kop, dan lijnen ze uit. */}
-      <h2 className="hidden px-1 text-[17px] font-extrabold tracking-tight lg:block">{isParent ? "Regelen" : "Snel naar"}</h2>
+      <h2 className="hidden px-1 text-[17px] font-extrabold tracking-tight lg:block">{isParent || watcher ? "Regelen" : "Snel naar"}</h2>
       <div className="space-y-5">
       {/* Volgende afspraak als hero */}
       {next && nextOther && (
@@ -97,6 +98,13 @@ function Dashboard() {
           <div className="absolute -right-6 -top-8 h-24 w-24 rounded-full border-[3px] border-ink bg-sun" aria-hidden />
           <span className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-white/25 backdrop-blur"><Plus size={30} strokeWidth={2.6} /></span>
           <span className="relative"><span className="block text-[22px] font-extrabold tracking-tight">Oppas vragen</span><span className="text-[15px] text-white/85">In drie tikken geregeld</span></span>
+        </Link>
+      )}
+
+      {watcher && me.children.length === 0 && (
+        <Link href="/profiel#kinderen" className="pressable grad relative flex items-center gap-4 overflow-hidden rounded-[22px] p-6 text-white border-[2.5px] border-ink shadow-[var(--shadow)]">
+          <span className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-white/25 backdrop-blur"><Users size={30} strokeWidth={2.4} /></span>
+          <span className="relative"><span className="block text-[22px] font-extrabold tracking-tight">Nodig je kind uit</span><span className="text-[15px] text-white/85">Daarna keur je het account goed en kijk je mee</span></span>
         </Link>
       )}
 

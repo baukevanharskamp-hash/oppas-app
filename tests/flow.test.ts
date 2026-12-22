@@ -315,6 +315,27 @@ describe("onboarding en account", () => {
     expect(r2.status).toBe("active");
   });
 
+  test("ouder van een oppasser: account zonder rol, nodigt kind uit en kijkt mee", async () => {
+    const open = await ctx.as<Row>(null, "check_invite", { p_token: "" });
+    const u = "00000000-0000-4000-8000-0000000000c5";
+    await ctx.db.query("insert into auth.users(id) values ($1)", [u]);
+    const res = await ctx.as<Row>(u, "accept_invite", { p_token: "", p_first_name: "Mam", p_last_name: "Kijk", p_birthdate: "1980-01-01",
+      p_phone: "", p_email: "", p_street_id: open.streets.find((s: Row) => s.outside).id, p_house_number: "", p_is_parent: false, p_is_sitter: false });
+    expect(res.status).toBe("active");
+    const me = await ctx.as<Row>(u, "get_me");
+    expect([me.is_parent, me.is_sitter]).toEqual([false, false]);
+    await expect(ctx.as(u, "create_request", { p_kind: "eenmalig", p_date: addDays(todayLocal(), 3), p_until: null, p_start_time: "19:00", p_end_time: "22:00",
+      p_budget: 10, p_allow_over_budget: false, p_children_count: 1, p_children_ages: [4], p_min_age: 16, p_note: "", p_urgent: false, p_escalate_minutes: 60 })).rejects.toThrow();
+    const inv = await ctx.as<Row>(u, "create_household_invite", { p_label: "Tim", p_for_minor: true });
+    const kid = "00000000-0000-4000-8000-0000000000c6";
+    await ctx.db.query("insert into auth.users(id) values ($1)", [kid]);
+    const r = await ctx.as<Row>(kid, "accept_invite", { p_token: inv.token, p_first_name: "Tim", p_last_name: "", p_birthdate: addDays(todayLocal(), -14 * 366),
+      p_phone: "", p_email: "", p_street_id: open.streets[0].id, p_house_number: "", p_is_parent: false, p_is_sitter: true });
+    expect(r.status).toBe("pending");
+    const me2 = await ctx.as<Row>(u, "get_me");
+    expect(me2.children.map((c: Row) => c.first_name)).toEqual(["Tim"]);
+  });
+
   test("gegevens exporteren en account verwijderen", async () => {
     const exp = await ctx.as<Row>(ID.noor, "export_my_data");
     expect(exp.profiel.first_name).toBe("Noor");

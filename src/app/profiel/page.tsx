@@ -87,6 +87,9 @@ function Details({ me }: { me: Me }) {
             <label className="flex items-center gap-2"><input type="checkbox" className="h-5 w-5 accent-coral" checked={f.sitter} onChange={set("sitter")} /> Ik pas op</label>
           </div>
         )}
+        {!minor && !f.parent && !f.sitter && (
+          <p className="text-sm text-ink-soft">Geen van beide aangevinkt: je kijkt alleen mee met je kind dat oppast.</p>
+        )}
         <SaveButton disabled={!!addr.postcode && !addr.house} onSave={() => backend.call("update_profile", {
           p_first_name: f.first, p_last_name: f.last, p_phone: f.phone, p_email: f.email, p_street_id: addr.street_id || me.street_id,
           p_street_name: addr.street_name, p_postcode: addr.postcode || null, p_house_number: addr.house || me.house_number, p_is_parent: f.parent, p_is_sitter: f.sitter, p_photo_url: f.photo,
