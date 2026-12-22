@@ -17,7 +17,7 @@ export interface Backend {
   sendMagicLink?(email: string, next: string, allowCreate: boolean): Promise<void>;
   verifyCode?(email: string, code: string): Promise<void>;
   userEmail?(): string | null;
-  signInWithGoogle?(next: string): Promise<void>;
+  signInWithGoogle?(next: string): Promise<boolean>;
 
   // Demo-modus
   personas?(): Promise<Persona[]>;

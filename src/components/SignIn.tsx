@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { isIosHomeScreenApp } from "@/lib/ios";
 import { ArrowLeft, Mail } from "lucide-react";
 import { useApp } from "./AppProvider";
 import { errorMessage } from "@/lib/backend/types";
@@ -22,6 +23,8 @@ export function SignInPanel({ next, allowCreate }: { next: string; allowCreate: 
   const [sent, setSent] = useState(false);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
+  const [homeApp, setHomeApp] = useState(false);
+  useEffect(() => { setHomeApp(isIosHomeScreenApp()); }, []);
   const run = async (fn: () => Promise<void>) => { setBusy(true); try { await fn(); } catch (e) { toast(errorMessage(e), "error"); } setBusy(false); };
 
   if (sent) return (
@@ -38,7 +41,10 @@ export function SignInPanel({ next, allowCreate }: { next: string; allowCreate: 
 
   return (
     <div className="space-y-3">
-      <button className="btn-ghost w-full" disabled={!ready || busy} onClick={() => run(() => backend.signInWithGoogle!(next))}><GoogleG />Doorgaan met Google</button>
+      <button className="btn-ghost w-full" disabled={!ready || busy} onClick={() => run(async () => {
+        if (await backend.signInWithGoogle!(next)) { await refresh(); location.assign(next); }
+      })}><GoogleG />{busy && homeApp ? "Wachten op Google…" : "Doorgaan met Google"}</button>
+      {busy && homeApp && <p className="text-center text-sm text-ink-soft">Log in het venster van Google in en sluit dat venster daarna. Je bent dan hier ingelogd.</p>}
       <div className="flex items-center gap-3 text-xs font-bold uppercase tracking-wider text-ink-soft"><span className="h-px flex-1 bg-line" />of<span className="h-px flex-1 bg-line" /></div>
       <input className="input" type="email" autoComplete="email" placeholder="jij@voorbeeld.nl" value={email} onChange={(e) => setEmail(e.target.value.trim())} />
       <button className="btn-primary w-full" disabled={!ready || !/^\S+@\S+\.\S+$/.test(email) || busy}

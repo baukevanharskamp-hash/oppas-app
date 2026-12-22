@@ -256,6 +256,14 @@ create table public.request_boosts (
   reached int
 );
 
+-- Overdracht van een Google-login naar de app op het iPhone-beginscherm (daar opent Google in een apart venster).
+-- Alleen de server (service_role) leest en schrijft; regels zijn hooguit 10 minuten geldig.
+create table public.login_handoffs (
+  nonce text primary key check (length(nonce) between 32 and 128),
+  refresh_token text not null,
+  created_at timestamptz not null default now()
+);
+
 -- Chat tussen ouder en oppas van een afspraak. Verdwijnt 12 uur na het oppassen.
 create table public.chat_messages (
   id uuid primary key default gen_random_uuid(),
@@ -452,6 +460,8 @@ alter table public.private_feedback enable row level security;
 alter table public.fee_requests enable row level security;
 alter table public.request_boosts enable row level security;
 alter table public.chat_messages enable row level security;
+alter table public.login_handoffs enable row level security;
+revoke all on public.login_handoffs from anon, authenticated;
 alter table public.hours_claims enable row level security;
 alter table public.reports enable row level security;
 alter table public.notification_log enable row level security;
@@ -1691,7 +1701,8 @@ language plpgsql security definer set search_path = public as $$
 begin
   perform require_admin();
   update app_settings set fee_eur = coalesce(p_price, 0), boost_eur = coalesce(p_boost, boost_eur),
-    bunq_me = regexp_replace(trim(coalesce(p_bunq_me, '')), '^(https?://)?(www\.)?bunq\.me/', '');
+    bunq_me = regexp_replace(trim(coalesce(p_bunq_me, '')), '^(https?://)?(www\.)?bunq\.me/', '')
+    where true; -- Supabase weigert een UPDATE zonder WHERE
 end $$;
 
 create or replace function public.require_admin() returns void
@@ -1808,14 +1819,16 @@ create or replace function public.admin_update_settings(
 begin
   perform require_admin();
   update app_settings set wijk_name = coalesce(nullif(trim(p_wijk), ''), wijk_name),
-    sms_enabled = p_sms_enabled, sms_monthly_limit_eur = greatest(0, p_limit), sms_cost_eur = greatest(0, p_cost);
+    sms_enabled = p_sms_enabled, sms_monthly_limit_eur = greatest(0, p_limit), sms_cost_eur = greatest(0, p_cost)
+    where true; -- Supabase weigert een UPDATE zonder WHERE
 end $$;
 
 create or replace function public.admin_set_priority(p_minutes int) returns void
 language plpgsql security definer set search_path = public as $$
 begin
   perform require_admin();
-  update app_settings set admin_priority_minutes = least(240, greatest(0, coalesce(p_minutes, 0)));
+  update app_settings set admin_priority_minutes = least(240, greatest(0, coalesce(p_minutes, 0)))
+    where true; -- Supabase weigert een UPDATE zonder WHERE
 end $$;
 
 -- Inzicht per oppas voor de beheerder (staat in de privacyverklaring).
