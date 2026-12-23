@@ -8,6 +8,7 @@ import { ChildCard } from "@/components/Guardian";
 import { RateHelp } from "@/components/RateHelp";
 import { PaymentSettings } from "@/components/Hours";
 import { TourButton } from "@/components/Tour";
+import { WhatsNew } from "@/components/WhatsNew";
 import { useApp, useRpc } from "@/components/AppProvider";
 import { Gate } from "@/components/Gate";
 import { Avatar, Modal, ModeSwitch, Page, SaveButton, Section } from "@/components/ui";
@@ -42,6 +43,10 @@ function Content() {
         </Section>
       )}
       {me.age >= 18 && asParent && <Children me={me} />}
+      <Section title="Wat is nieuw" id="nieuw">
+        <WhatsNew roles={[...(asSitter ? ["oppas" as const] : []), ...(asParent && me.is_parent ? ["ouder" as const] : []),
+          ...(!me.is_parent && !me.is_sitter ? ["meekijker" as const] : []), ...(me.is_admin ? ["beheer" as const] : [])]} />
+      </Section>
       <Privacy />
       {me.age >= 18 && <Section title="Over deze app"><DonateSection /></Section>}
     </Page>
