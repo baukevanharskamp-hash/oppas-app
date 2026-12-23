@@ -37,9 +37,9 @@ const FAQ = [
   { q: "Kan ik even niet meedoen?", a: "Ja. Zet je account onder Profiel een week of een maand op pauze. Daarna doe je vanzelf weer mee." },
 ];
 
-export function WelcomeInfo() {
+export function WelcomeInfo({ wide = false }: { wide?: boolean }) {
   return (
-    <div className="space-y-2">
+    <div className={wide ? "space-y-2 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-6 lg:space-y-0" : "space-y-2"}>
       <Block title="Zo werkt het">
         <ol className="space-y-3">
           {STEPS.map((s, i) => (

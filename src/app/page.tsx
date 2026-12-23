@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Eye, Bell, CalendarHeart, ChevronRight, Clock3, Inbox, PauseCircle, Plus, Settings2, Smartphone, Sparkles, UserCheck, Users, Zap } from "lucide-react";
 import { useApp, useRpc } from "@/components/AppProvider";
 import { Gate } from "@/components/Gate";
+import { WelcomeInfo } from "@/components/WelcomeInfo";
 import { Avatar, Empty, IconButton, Page, Section, StatusBadge } from "@/components/ui";
 import { PushPrompt } from "@/components/Push";
 import { formatSlot, relativeDay, slotInstants, todayLocal } from "@/lib/domain/time";
@@ -188,6 +189,7 @@ function Dashboard() {
       </Section>
       </div>
       </div>
+      <div className="mt-6 border-t-2 border-dashed border-ink/15 pt-2"><WelcomeInfo wide /></div>
     </Page>
   );
 }
