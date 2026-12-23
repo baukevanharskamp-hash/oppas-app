@@ -2,11 +2,12 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ChevronRight, Hourglass, LogIn, ShieldCheck, Sparkles, UserPlus } from "lucide-react";
+import { ArrowRight, ChevronRight, Hourglass, LogIn, Sparkles, UserPlus } from "lucide-react";
 import { APP_NAME, APP_SUBTITLE, DEMO } from "@/lib/config";
 import type { Persona } from "@/lib/backend/types";
 import { useApp } from "./AppProvider";
 import { Avatar, LogoMark, Spinner } from "./ui";
+import { WelcomeInfo } from "./WelcomeInfo";
 export { LogoMark };
 
 /** Toont de pagina alleen aan een actief lid; anders het juiste tussenscherm. */
@@ -101,8 +102,7 @@ function Welcome({ onDemo }: { onDemo?: () => void }) {
             <p className="text-center text-sm text-ink-soft">Oppas vragen kan als je in de wijk woont. Oppassen mag ook als je erbuiten woont, vanaf 16 jaar (jonger via je ouder).</p>
           </>}
         </div>
-        <div className="flex items-center gap-3 rounded-[20px] border-2 border-ink bg-mint/15 p-4 text-sm"><ShieldCheck className="shrink-0 text-mint" size={22} />Telefoon, adres en achternaam deel je pas na een bevestigde afspraak.</div>
-        <div className="rounded-[20px] border-2 border-ink bg-card p-4 text-sm"><p className="font-display text-base font-extrabold">Waarom deze app?</p><p className="mt-1 text-ink-soft">Ik heb deze app in mijn eigen tijd gebouwd, uit pure frustratie dat het altijd zo&apos;n gedoe is om een oppas te vinden. Nu vind je er een gewoon bij jou om de hoek. Groet, je buurtgenoot.</p></div>
+        <WelcomeInfo />
         <div className="flex justify-center gap-5 pt-2 text-sm font-semibold text-ink-soft"><Link href="/privacy">Privacy</Link><Link href="/huisregels">Huisregels</Link><Link href="/installeren">Installeren</Link></div>
       </div>
     </div>
