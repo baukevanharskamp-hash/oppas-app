@@ -105,17 +105,11 @@ export function endsWithinLimit(start: string, end: string, max: string): boolea
 /** Vanaf deze leeftijd mag je oppassen. */
 export const MIN_SITTER_AGE = 13;
 
-/**
- * Wettelijke werktijden voor 13 tot en met 15 jaar (Rijksoverheid): niet voor 07:00 en
- * tot 19:00, op een vrije dag tot 20:00. De app kent geen schoolvakanties, dus alleen
- * zaterdag en zondag tellen als vrije dag.
- */
-export const LEGAL_START = "07:00";
-export const LEGAL_END_WEEKDAY = "19:00";
-export const LEGAL_END_WEEKEND = "20:00";
-export function withinLegalHours(date: string, start: string, end: string): boolean {
-  const limit = isoWeekday(date) >= 6 ? LEGAL_END_WEEKEND : LEGAL_END_WEEKDAY;
-  return toMinutes(start) >= toMinutes(LEGAL_START) && endsWithinLimit(start, end, limit);
+/** Onder de 16 eindigt een oppasbeurt uiterlijk om deze tijd. De ouder kan een vroegere tijd kiezen. */
+export const TEEN_LATEST_END = "22:00";
+/** De eindtijd die echt geldt: die van de ouder, maar nooit later dan 22:00. */
+export function teenEnd(parentMax: string): string {
+  return endsWithinLimit("12:00", TEEN_LATEST_END, parentMax) ? TEEN_LATEST_END : parentMax.slice(0, 5);
 }
 
 export interface MatchOptions { /** Spoedoproep: het vaste rooster telt niet mee (vakantie en andere afspraken wel). */ anyTime?: boolean }
@@ -161,15 +155,12 @@ export function evaluateOccurrence(c: Candidate, req: MatchRequest, occ: Occurre
   const age = ageOn(c.birthdate, occ.date);
   if (age < Math.max(MIN_SITTER_AGE, req.min_sitter_age)) reasons.push("te jong voor dit verzoek");
 
-  // 7. Jonger dan 16: goedgekeurd door ouder en binnen de maximale eindtijd
-  //    van de ouder én de wettelijke werktijden.
-  //    16 en 17 beheren hun account zelf; is er toch een ouder gekoppeld, dan gelden diens eindtijden.
-  const max = isWeekendEvening(occ.date) ? c.max_end_weekend : c.max_end_weekday;
+  // 7. Jonger dan 16: goedgekeurd door ouder en binnen de eindtijd van de ouder, uiterlijk 22:00.
+  //    Vanaf 16 bepaalt de oppas zelf hoe laat het wordt, ook als een ouder meekijkt.
   if (age < 16) {
+    const max = isWeekendEvening(occ.date) ? c.max_end_weekend : c.max_end_weekday;
     if (!c.guardian_approved) reasons.push("wacht op goedkeuring ouder");
-    if (!max || !endsWithinLimit(req.start_time, req.end_time, max) || !withinLegalHours(occ.date, req.start_time, req.end_time)) reasons.push("eindtijd later dan toegestaan");
-  } else if (age < 18 && max && !endsWithinLimit(req.start_time, req.end_time, max)) {
-    reasons.push("eindtijd later dan toegestaan");
+    if (!max || !endsWithinLimit(req.start_time, req.end_time, teenEnd(max))) reasons.push("eindtijd later dan toegestaan");
   }
 
   return { ok: reasons.length === 0, overBudget, reasons };

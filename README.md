@@ -23,7 +23,7 @@ Seed-data: 5 ouders (Marieke, Joost, Fatima, Sanne, Pieter), 6 oppassers (Lotte 
 npm test
 ```
 
-118 tests, waaronder:
+117 tests, waaronder:
 - `tests/matching.test.ts`: beschikbaarheid (ook over middernacht), vaste niet-momenten, vakanties, dubbele boekingen, budget en "boven budget", minimale leeftijd, eindtijden tieners (doordeweeks/weekend), wekelijkse reeksen.
 - `tests/notify.test.ts`: stille uren 22:30–07:30, spoed, nooit naar minderjarigen 's nachts, volgorde van kanalen, spoedregel, sms-maandlimiet.
 - `tests/rls.test.ts`: contactgegevens en huisnummer pas leesbaar na een **bevestigde** boeking (niet na een voorstel), ook voor de gekoppelde ouder van een tiener; anon ziet niets; de beheerder ziet geen nummers; geen directe schrijfrechten; `svc_`-functies niet aanroepbaar door gebruikers.
@@ -43,7 +43,7 @@ De tests draaien het echte migratiebestand in PGlite, met een klein shim-bestand
 Keuzes die ik heb gemaakt (makkelijk aan te passen):
 - "Kopie van elke uitnodiging en bevestiging" aan de ouder van een tiener = wanneer de tiener **gekozen** wordt en wanneer die **bevestigt** (niet bij elk nieuw verzoek; dat zou veel meldingen geven).
 - Vrijdag- en zaterdagavond tellen als weekend voor de eindtijd van tieners.
-- Oppassen kan vanaf 13 jaar. Onder de 16 gelden ook de wettelijke tijden: niet voor 07:00, maandag t/m vrijdag tot 19:00, zaterdag en zondag tot 20:00 (`withinLegalHours` in `matching.ts`). Schoolvakanties kent de app niet.
+- Oppassen kan vanaf 13 jaar. Onder de 16 kan dat uiterlijk tot 22:00, of tot de vroegere tijd die de ouder instelt (`teenEnd` in `matching.ts`). Vanaf 16 bepaalt de oppas zelf de eindtijd, ook als een ouder meekijkt. Besluit van Bauke; ruimer dan de werktijden die de Rijksoverheid voor 13 tot en met 15 jaar noemt.
 - Spoed staat automatisch aan als het verzoek binnen 24 uur begint; de ouder kan het uitzetten.
 - Het adres wordt gedeeld zodra de oppas bevestigt (de ouder heeft de oppas zelf gekozen).
 - De beheerder ziet geen telefoon, e-mail of huisnummer van leden.

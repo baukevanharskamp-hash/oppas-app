@@ -63,7 +63,7 @@ const FAQ_DATA = {
   kosten: { q: "Wat kost het?", a: "Aanmelden, een oppas zoeken en oppassen kost niets. Staat er een afspraak, dan betaalt de ouder €1 per afspraak voor de app. Een spoedoproep kost apart; het bedrag zie je vooraf. Het oppasgeld spreek je zelf af met de oppas en dat betaal je ook zelf. Daar zit de app niet tussen." },
   bijdrage: { q: "Waarom vraagt de app om €1?", a: "Ik heb deze app in mijn eigen tijd gemaakt. Met €1 per afspraak betaal je mee aan de kosten en aan het werk dat erin zit. Je betaalt na een bevestigde afspraak, via bunq.me." },
   gegevens: { q: "Wie ziet mijn gegevens?", a: "Andere buren zien je voornaam, je straat, je leeftijd en je foto of avatar. De foto van een tiener zie je pas na een afspraak. Je nummer, mail, achternaam en huisnummer ziet alleen degene met wie je een bevestigde afspraak hebt." },
-  leeftijd: { q: "Vanaf welke leeftijd mag je oppassen?", a: "Vanaf 16 jaar meld je je zelf aan. Van 13 tot 16 jaar nodigt je ouder je uit en keurt je account goed. Onder de 16 is oppassen op maandag tot en met vrijdag mogelijk tot 19.00 uur en in het weekend tot 20.00 uur. Oppassers mogen ook buiten de wijk wonen." },
+  leeftijd: { q: "Vanaf welke leeftijd mag je oppassen?", a: "Vanaf 16 jaar meld je je zelf aan. Van 13 tot 16 jaar nodigt je ouder je uit en keurt je account goed. Onder de 16 kan oppassen tot 22.00 uur. Oppassers mogen ook buiten de wijk wonen." },
   pauze: { q: "Kan ik even niet meedoen?", a: "Ja. Zet je account onder Profiel een week of een maand op pauze. Daarna doe je vanzelf weer mee." },
   verdienen: { q: "Hoeveel verdien ik?", a: "Je kiest zelf je uurtarief onder Profiel. Daar zie je ook wat gebruikelijk is voor jouw leeftijd. Na afloop vul je de uren in, de ouder bevestigt en betaalt jou zelf. De app helpt met een betaalverzoek, maar het geld gaat nooit via de app." },
   oppasbetalen: { q: "Moet ik als oppas iets betalen?", a: "Nee. Oppassen is gratis. Alleen de ouder krijgt na een bevestigde afspraak een verzoek om €1 voor de app." },
@@ -73,7 +73,7 @@ const FAQ_DATA = {
   vrij: { q: "Ik heb onverwacht een avond vrij. Wat nu?", a: "Geef het moment door op Start. Ouders zien dan dat je kunt en kunnen je meteen vragen. Je beslist per vraag zelf." },
   kindgeld: { q: "Moet mijn kind iets betalen?", a: "Nee. Oppassen is gratis. Je kind spreekt zelf een uurtarief af en de ouder betaalt het rechtstreeks." },
   kindstop: { q: "Kan ik een afspraak van mijn kind afzeggen?", a: "Ja. Bij Meekijken kun je elke afspraak van je kind annuleren. De ouder krijgt meteen bericht." },
-  kindleeftijd: { q: "Vanaf welke leeftijd mag mijn kind oppassen?", a: "Vanaf 13 jaar via jouw uitnodiging. Onder de 16 keur jij het account goed. Onder de 16 is oppassen op maandag tot en met vrijdag mogelijk tot 19.00 uur en in het weekend tot 20.00 uur. Vanaf 16 mag je kind zich ook zelf aanmelden en kun jij via je uitnodiging meekijken." },
+  kindleeftijd: { q: "Vanaf welke leeftijd mag mijn kind oppassen?", a: "Vanaf 13 jaar via jouw uitnodiging. Onder de 16 keur jij het account goed. Oppassen kan dan tot 22.00 uur, of tot een vroegere tijd die jij kiest. Vanaf 16 mag je kind zich ook zelf aanmelden en kun jij via je uitnodiging meekijken." },
 };
 const FAQ: Record<Role | "alle", (keyof typeof FAQ_DATA)[]> = {
   alle: ["kosten", "bijdrage", "gegevens", "leeftijd", "pauze"],

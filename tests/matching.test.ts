@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
-  evaluateOccurrence, matchRequest, endsWithinLimit, withinLegalHours, ageOn,
+  evaluateOccurrence, matchRequest, endsWithinLimit, teenEnd, ageOn,
   type Candidate, type MatchRequest,
 } from "@/lib/domain/matching";
 
@@ -111,21 +111,17 @@ describe("leeftijd en tieners", () => {
     expect(ageOn("2011-01-04", MA)).toBe(16);
     expect(ageOn("2011-01-05", MA)).toBe(15);
   });
-  test("onder de 16: wettelijke tijden, doordeweeks 19:00 en in het weekend 20:00", () => {
-    const tot = (end_time: string, date: string, start_time = "17:00") => ev(teen(), req({ start_time, end_time }), date).ok;
-    expect([tot("19:00", MA), tot("19:15", MA)]).toEqual([true, false]);
-    expect([tot("19:00", VR), tot("19:15", VR)]).toEqual([true, false]);
-    expect([tot("20:00", ZA), tot("20:15", ZA)]).toEqual([true, false]);
-    expect(tot("00:30", ZA)).toBe(false);
-    expect([withinLegalHours(ZA, "07:00", "09:00"), withinLegalHours(ZA, "06:30", "09:00")]).toEqual([true, false]);
+  test("onder de 16: uiterlijk 22:00, ook als de ouder later toestaat", () => {
+    const c = teen({ max_end_weekday: "23:00", max_end_weekend: "00:30" });
+    for (const dag of [MA, VR, ZA]) {
+      expect(ev(c, req({ end_time: "22:00" }), dag).ok).toBe(true);
+      expect(ev(c, req({ end_time: "22:15" }), dag).reasons).toContain("eindtijd later dan toegestaan");
+      expect(ev(c, req({ end_time: "00:15" }), dag).ok).toBe(false);
+    }
+    expect([teenEnd("21:00:00"), teenEnd("22:00"), teenEnd("23:00"), teenEnd("00:30")]).toEqual(["21:00", "22:00", "22:00", "22:00"]);
   });
   test("onder de 16: een strengere tijd van de ouder gaat voor", () => {
     expect(ev(teen({ max_end_weekday: "18:30" }), req(MIDDAG), MA).reasons).toContain("eindtijd later dan toegestaan");
-  });
-  test("16 met gekoppelde ouder: vrijdagavond telt als weekend (ruimer maximum)", () => {
-    const c = teen({ birthdate: "2009-06-01" });
-    expect(ev(c, req({ end_time: "22:30" }), VR).ok).toBe(true);
-    expect(ev(c, req({ end_time: "23:15" }), VR).ok).toBe(false);
   });
   test("tiener zonder goedkeuring van ouder krijgt niets", () => {
     expect(ev(teen({ guardian_approved: false }), req({ end_time: "21:00" })).reasons).toContain("wacht op goedkeuring ouder");
@@ -139,8 +135,8 @@ describe("leeftijd en tieners", () => {
     const zestien = teen({ birthdate: "2009-06-01", guardian_approved: false, max_end_weekday: null, max_end_weekend: null } as Partial<Candidate>);
     expect(ev(zestien, req({ end_time: "23:30" }), MA).ok).toBe(true);
   });
-  test("16 of 17 met gekoppelde ouder: diens eindtijden gelden wel", () => {
-    expect(ev(teen({ birthdate: "2009-06-01" }), req({ end_time: "22:00" }), MA).reasons).toContain("eindtijd later dan toegestaan");
+  test("16 of 17 met gekoppelde ouder: bepaalt zelf de eindtijd", () => {
+    expect(ev(teen({ birthdate: "2009-06-01" }), req({ end_time: "23:30" }), MA).ok).toBe(true);
   });
   test("volwassene heeft geen eindtijd-grens", () => {
     expect(ev(sitter(), req({ end_time: "23:30" })).ok).toBe(true);

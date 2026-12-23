@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useApp } from "./AppProvider";
+import { TEEN_LATEST_END, teenEnd } from "@/lib/domain/matching";
 import { Modal, SaveButton } from "./ui";
 import type { Me } from "@/lib/types";
 
@@ -35,17 +36,16 @@ export function GuardianDecline({ requestId, minorId, name }: { requestId: strin
 
 export function ChildCard({ c }: { c: Me["children"][number] }) {
   const { backend, act } = useApp();
-  const [wk, setWk] = useState(c.max_end_weekday.slice(0, 5));
-  const [we, setWe] = useState(c.max_end_weekend.slice(0, 5));
+  const [wk, setWk] = useState(teenEnd(c.max_end_weekday));
+  const [we, setWe] = useState(teenEnd(c.max_end_weekend));
   return (
     <div className={`card space-y-3 ${!c.approved ? "border-sun/60 bg-sun/8" : ""}`}>
       <p className="font-semibold">{c.first_name} ({c.age}) · {c.approved ? "goedgekeurd" : "wacht op jouw goedkeuring"}</p>
-      <div className="grid grid-cols-2 gap-3">
-        <label><span className="label">Uiterlijk thuis, doordeweeks</span><input type="time" className="input" value={wk} onChange={(e) => setWk(e.target.value)} /></label>
-        <label><span className="label">Vrijdag en zaterdag</span><input type="time" className="input" value={we} onChange={(e) => setWe(e.target.value)} /></label>
-      </div>
-      <p className="text-xs text-ink-soft">{c.first_name} krijgt alleen verzoeken die vóór deze tijd eindigen. Jij krijgt een kopie van elk bericht dat {c.first_name} krijgt, kunt per verzoek afzeggen en afspraken annuleren.</p>
-      {c.age < 16 && <p className="text-xs text-ink-soft">Tot 16 jaar gelden ook de wettelijke tijden: maandag tot en met vrijdag tot 19.00 uur, zaterdag en zondag tot 20.00 uur. Vul je een latere tijd in, dan telt die pas vanaf 16.</p>}
+      {c.age < 16 && <div className="grid grid-cols-2 gap-3">
+        <label><span className="label">Uiterlijk thuis, doordeweeks</span><input type="time" className="input" max={TEEN_LATEST_END} value={wk} onChange={(e) => setWk(e.target.value)} /></label>
+        <label><span className="label">Vrijdag en zaterdag</span><input type="time" className="input" max={TEEN_LATEST_END} value={we} onChange={(e) => setWe(e.target.value)} /></label>
+      </div>}
+      <p className="text-xs text-ink-soft">{c.age < 16 ? `Uiterlijk 22.00 uur, eerder mag ook. ${c.first_name} krijgt alleen verzoeken die dan zijn afgelopen.` : `Vanaf 16 bepaalt ${c.first_name} zelf tot hoe laat oppassen kan.`} Jij krijgt een kopie van elk bericht dat {c.first_name} krijgt, kunt per verzoek afzeggen en afspraken annuleren.</p>
       {c.approved ? (
         <div className="grid grid-cols-2 gap-2">
           <SaveButton className="btn-ink w-full" onSave={() => backend.call("guardian_set", { p_minor: c.minor_id, p_approve: true, p_max_weekday: wk, p_max_weekend: we })} />

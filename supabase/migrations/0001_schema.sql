@@ -116,8 +116,8 @@ create table public.guardian_links (
   minor_id uuid not null references public.profiles(id) on delete cascade,
   guardian_id uuid not null references public.profiles(id) on delete cascade,
   approved_at timestamptz,
-  max_end_weekday time not null default '21:00',
-  max_end_weekend time not null default '23:00',
+  max_end_weekday time not null default '22:00',
+  max_end_weekend time not null default '22:00',
   unique (minor_id, guardian_id)
 );
 
