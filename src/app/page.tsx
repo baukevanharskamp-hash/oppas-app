@@ -7,6 +7,7 @@ import { useApp, useRpc } from "@/components/AppProvider";
 import { Gate } from "@/components/Gate";
 import { WelcomeInfo } from "@/components/WelcomeInfo";
 import { Avatar, Empty, IconButton, Page, Section, StatusBadge } from "@/components/ui";
+import { useBookingsWithEnd } from "@/components/ShiftEnd";
 import { PushPrompt } from "@/components/Push";
 import { formatSlot, relativeDay, slotInstants, todayLocal } from "@/lib/domain/time";
 import type { Booking, RequestRow, Occurrence } from "@/lib/types";
@@ -36,7 +37,8 @@ function Dashboard() {
   const today = todayLocal();
   const inbox = useRpc<InboxItem[]>(me?.is_sitter && mode === "oppas" ? "sitter_inbox" : null);
   const mine = useRpc<(RequestRow & { occurrences: Occurrence[]; interest_count: number; matched_count: number })[]>(me?.is_parent && mode === "ouder" ? "my_requests" : null);
-  const bookings = useRpc<Booking[]>("my_bookings");
+  const rawBookings = useRpc<Booking[]>("my_bookings");
+  const bookings = { ...rawBookings, data: useBookingsWithEnd(rawBookings.data) };
   const [standalone, setStandalone] = useState(true);
   useEffect(() => {
     setStandalone(window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true);

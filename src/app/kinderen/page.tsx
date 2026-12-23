@@ -5,7 +5,6 @@ import { useApp, useRpc } from "@/components/AppProvider";
 import { Gate } from "@/components/Gate";
 import { ChildCard, GuardianDecline, watchStatus } from "@/components/Guardian";
 import { Avatar, Empty, Page, Section } from "@/components/ui";
-import { teenEnd } from "@/lib/domain/matching";
 import { formatSlot, relativeDay } from "@/lib/domain/time";
 
 interface ChildReq {
@@ -32,7 +31,7 @@ function Kinderen() {
         <span className="icon-tile bg-violet text-white"><ShieldCheck size={22} /></span>
         <div className="space-y-1 text-sm">
           <p className="text-[15px] font-bold">Jij houdt het overzicht</p>
-          <p className="text-ink-soft">Je krijgt een kopie van elk bericht aan je kind. Onder de 16 bepaal jij de eindtijden. Je kunt per verzoek afzeggen, afspraken annuleren en het account pauzeren. Je ziet de contactgegevens van de andere ouder zodra een afspraak is bevestigd.</p>
+          <p className="text-ink-soft">Je krijgt een kopie van elk bericht aan je kind. Onder de 16 kies je samen de eindtijd, ook per oppasdienst. Je kunt per verzoek afzeggen, afspraken annuleren en het account pauzeren. Je ziet de contactgegevens van de andere ouder zodra een afspraak is bevestigd.</p>
         </div>
       </div>
       {!data ? <div className="skeleton h-40" /> : data.length === 0 ? (
@@ -52,7 +51,7 @@ function Kinderen() {
             <div className="grid grid-cols-3 gap-2">
               <Stat Icon={BellRing} value={String(open.length)} label="verzoeken" tone="bg-coral/12 text-coral" />
               <Stat Icon={CalendarHeart} value={String(c.upcoming_count)} label="afspraken" tone="bg-mint/14 text-mint" />
-              <Stat Icon={Clock3} value={c.age < 16 ? teenEnd(c.max_end_weekday) : "Vrij"} label={c.age < 16 ? "uiterlijk thuis" : "eindtijd"} tone="bg-violet/12 text-violet" />
+              <Stat Icon={Clock3} value={c.age < 16 ? c.max_end_weekday.slice(0, 5) : "Vrij"} label={c.age < 16 ? "vaste eindtijd" : "eindtijd"} tone="bg-violet/12 text-violet" />
             </div>
 
             <Section title={`Verzoeken aan ${c.first_name}`}>

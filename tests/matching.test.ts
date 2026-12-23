@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
-  evaluateOccurrence, matchRequest, endsWithinLimit, teenEnd, ageOn,
+  evaluateOccurrence, matchRequest, endsWithinLimit, ageOn,
   type Candidate, type MatchRequest,
 } from "@/lib/domain/matching";
 
@@ -111,17 +111,19 @@ describe("leeftijd en tieners", () => {
     expect(ageOn("2011-01-04", MA)).toBe(16);
     expect(ageOn("2011-01-05", MA)).toBe(15);
   });
-  test("onder de 16: uiterlijk 22:00, ook als de ouder later toestaat", () => {
-    const c = teen({ max_end_weekday: "23:00", max_end_weekend: "00:30" });
-    for (const dag of [MA, VR, ZA]) {
-      expect(ev(c, req({ end_time: "22:00" }), dag).ok).toBe(true);
-      expect(ev(c, req({ end_time: "22:15" }), dag).reasons).toContain("eindtijd later dan toegestaan");
-      expect(ev(c, req({ end_time: "00:15" }), dag).ok).toBe(false);
-    }
-    expect([teenEnd("21:00:00"), teenEnd("22:00"), teenEnd("23:00"), teenEnd("00:30")]).toEqual(["21:00", "22:00", "22:00", "22:00"]);
+  test("onder de 16: 22:00 is een advies, de gezinstijd mag later zijn", () => {
+    expect(ev(teen({ max_end_weekday: "23:00" }), req({ end_time: "23:00" }), MA).ok).toBe(true);
+    expect(ev(teen({ max_end_weekend: "00:30" }), req({ end_time: "00:30" }), ZA).ok).toBe(false); // buiten het rooster (tot 23:30)
   });
-  test("onder de 16: een strengere tijd van de ouder gaat voor", () => {
-    expect(ev(teen({ max_end_weekday: "18:30" }), req(MIDDAG), MA).reasons).toContain("eindtijd later dan toegestaan");
+  test("onder de 16: een langer verzoek past als het tot de gezinstijd kan", () => {
+    const rooster = [1, 5].map((weekday) => ({ weekday, start_time: "17:00", end_time: "21:00", kind: "beschikbaar" as const }));
+    expect(ev(teen({ rules: rooster }), req({ end_time: "23:30" }), MA).ok).toBe(true);
+    expect(ev(teen({ rules: rooster, max_end_weekday: "21:30" }), req({ end_time: "23:30" }), MA).reasons).toContain("niet beschikbaar op dit tijdstip");
+  });
+  test("onder de 16: er moet minstens een uur overblijven", () => {
+    expect(ev(teen(), req({ start_time: "20:00", end_time: "23:00" }), MA).ok).toBe(true);
+    expect(ev(teen(), req({ start_time: "20:15", end_time: "23:00" }), MA).reasons).toContain("begint te laat voor de gezinstijd");
+    expect(ev(teen(), req({ start_time: "22:00", end_time: "23:00" }), MA).ok).toBe(false);
   });
   test("tiener zonder goedkeuring van ouder krijgt niets", () => {
     expect(ev(teen({ guardian_approved: false }), req({ end_time: "21:00" })).reasons).toContain("wacht op goedkeuring ouder");
