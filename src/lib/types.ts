@@ -64,7 +64,7 @@ export interface NotificationRow {
 
 /** Wat de oppas o.a. doet (zelfde lijst als request_tasks() in de database). */
 export const TASKS: Record<string, string> = {
-  eten: "Samen eten", fles: "Flesje geven", luier: "Luier verschonen", bad: "In bad doen", bed: "Naar bed brengen",
+  slapen: "Kinderen slapen al", eten: "Samen eten", fles: "Flesje geven", luier: "Luier verschonen", bad: "In bad doen", bed: "Naar bed brengen",
   voorlezen: "Voorlezen", spelen: "Spelen / naar buiten", huiswerk: "Huiswerk helpen", ophalen: "Van school of opvang halen",
   brengen: "Naar sport of club brengen", huisdier: "Huisdier verzorgen", medicijnen: "Medicijnen geven (oppas 18+)",
 };

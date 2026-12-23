@@ -5,7 +5,7 @@ import { AddressFields, emptyAddress, type AddressValue } from "@/components/Add
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ChildCard } from "@/components/Guardian";
-import { RateHelp } from "@/components/RateHelp";
+import { RateCalculator, RateHelp } from "@/components/RateHelp";
 import { PaymentSettings } from "@/components/Hours";
 import { TourButton } from "@/components/Tour";
 import { WhatsNew } from "@/components/WhatsNew";
@@ -124,6 +124,7 @@ function SitterProfile({ me }: { me: Me }) {
         <label className="block"><span className="label">Over jou</span><textarea className="input min-h-24 py-2" value={text} onChange={(e) => setText(e.target.value)} placeholder="Ervaring, wat je leuk vindt, cursussen…" /></label>
         <label className="block"><span className="label">Uurtarief (€)</span><input className="input" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} /></label>
         <RateHelp age={me.age} rate={Number(rate.replace(",", ".")) || 0} onPick={setRate} />
+        <RateCalculator age={me.age} />
         <label className="flex items-start gap-3 text-sm"><input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-coral" checked={showRepeat} onChange={(e) => setShowRepeat(e.target.checked)} />
           <span>Laat zien hoeveel gezinnen mij vaker vroegen. <span className="text-ink-soft">Zonder namen, en pas vanaf drie gezinnen. {repeats === 0 ? "Nu nog geen." : `Nu ${repeats} ${repeats === 1 ? "gezin" : "gezinnen"}.`}</span></span></label>
         <p className="text-xs text-ink-soft">Anderen zien: voornaam, leeftijd, straat, ervaring en tarief{me.age < 18 ? ". Geen achternaam." : "."}</p>

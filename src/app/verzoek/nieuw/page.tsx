@@ -3,7 +3,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { TaskPicker } from "@/components/Tasks";
-import { RateTable } from "@/components/RateHelp";
+import { RateAdvice } from "@/components/RateHelp";
 import { useApp, useRpc } from "@/components/AppProvider";
 import { Gate } from "@/components/Gate";
 import { Page } from "@/components/ui";
@@ -140,6 +140,8 @@ function Form() {
         <TaskPicker value={tasks} onChange={setTasks} />
       </Step>
 
+      {kids && <RateAdvice age={offer?.sitter?.age} kids={kids} tasks={tasks} budget={budget} onBudget={setBudget} />}
+
       {firstNames.length > 0 && (
         <section className="card space-y-3">
           <label className="flex items-start gap-3"><input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-coral" checked={first} onChange={(e) => setFirstManual(e.target.checked)} />
@@ -164,7 +166,6 @@ function Form() {
                 {[13, 14, 15, 16, 18, 21].map((a) => <option key={a} value={a}>{a} jaar</option>)}
               </select></label>
           </div>
-          <RateTable />
           <label className="flex items-center gap-3 text-sm"><input type="checkbox" className="h-5 w-5 accent-coral" checked={allowOver} onChange={(e) => setAllowOver(e.target.checked)} />
             Laat ook oppassers zien die iets meer vragen (&quot;boven budget&quot;)</label>
           <label><span className="label">Leeftijden kinderen (optioneel)</span><input className="input" placeholder="bv. 3, 7" value={ages} onChange={(e) => setAges(e.target.value)} /></label>

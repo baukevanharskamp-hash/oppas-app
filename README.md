@@ -23,7 +23,7 @@ Seed-data: 5 ouders (Marieke, Joost, Fatima, Sanne, Pieter), 6 oppassers (Lotte 
 npm test
 ```
 
-117 tests, waaronder:
+119 tests, waaronder:
 - `tests/matching.test.ts`: beschikbaarheid (ook over middernacht), vaste niet-momenten, vakanties, dubbele boekingen, budget en "boven budget", minimale leeftijd, eindtijden tieners (doordeweeks/weekend), wekelijkse reeksen.
 - `tests/notify.test.ts`: stille uren 22:30–07:30, spoed, nooit naar minderjarigen 's nachts, volgorde van kanalen, spoedregel, sms-maandlimiet.
 - `tests/rls.test.ts`: contactgegevens en huisnummer pas leesbaar na een **bevestigde** boeking (niet na een voorstel), ook voor de gekoppelde ouder van een tiener; anon ziet niets; de beheerder ziet geen nummers; geen directe schrijfrechten; `svc_`-functies niet aanroepbaar door gebruikers.
@@ -116,7 +116,7 @@ Bij aanmelden vul je postcode en huisnummer in; straat en plaats komen uit de BA
 - **Oppasbriefje (`/oppasbriefje`).** Eén per huishouden (`sitter_notes`). De oppas leest het via `read_sitter_note`, met dezelfde regel als de chat: afspraak bevestigd en afgerond door de ouder, tot 12 uur na het oppassen.
 - **Vaker gevraagd.** `repeat_families` telt gezinnen met minstens twee afgeronde verzoeken bij dezelfde oppas; zichtbaar vanaf drie gezinnen en uit te zetten door de oppas.
 - **Vrije momenten.** Een oppas geeft een dag en tijd door (`sitter_offers`); ouders zien die op Start. Zo'n moment gaat in de matching voor het weekrooster, niet voor vakanties en de eindtijden van een tiener.
-- **Tariefhulp.** Vaste richtbedragen per leeftijd in `src/lib/domain/rates.ts`; werk ze af en toe bij.
+- **Tariefhulp.** Richtbedragen per leeftijd, met een toeslag per extra kind en voor extra taken, in `src/lib/domain/rates.ts` (`adviseRate`). Slapen de kinderen al, dan geldt de onderkant. Het is een advies; matching en betaling veranderen er niet door. Werk de bedragen af en toe bij.
 
 ## Bijdrage voor de app
 

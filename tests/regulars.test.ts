@@ -4,7 +4,7 @@ import { asUser, ID } from "./pg";
 import { setup } from "./helpers";
 import { evaluateOccurrence, type Candidate } from "@/lib/domain/matching";
 import { holdUntil } from "@/lib/domain/notify";
-import { usualRate } from "@/lib/domain/rates";
+import { adviseRate, usualRate } from "@/lib/domain/rates";
 import { addDays, todayLocal, zonedToUtc } from "@/lib/domain/time";
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -239,4 +239,20 @@ test("tariefhulp loopt op met de leeftijd", () => {
   expect(usualRate(13)).toEqual({ low: 3.5, high: 5 });
   expect(usualRate(16)).toEqual({ low: 5.5, high: 6 });
   expect(usualRate(45)).toEqual({ low: 9, high: 13 });
+});
+
+test("tariefhulp telt kinderen en taken mee, en slapen verlaagt", () => {
+  const r = (kids: number, tasks: string[] = [], age = 18) => { const { low, high } = adviseRate(age, kids, tasks); return [low, high]; };
+  expect(r(1)).toEqual([6.5, 7]);
+  expect(r(1, ["voorlezen", "spelen"])).toEqual([6.5, 7]); // hoort er gewoon bij
+  expect(r(1, ["slapen"])).toEqual([6.5, 6.5]);
+  expect(r(3)).toEqual([8.5, 9]);
+  expect(r(3, ["slapen"])).toEqual([7.5, 7.5]);
+  expect(r(3, ["eten", "luier", "bad", "bed"])).toEqual([9.5, 10]);
+  expect(r(9)).toEqual(r(4));
+});
+
+test("'kinderen slapen al' wordt bij het verzoek bewaard", async () => {
+  const id = await newRequest({ p_tasks: ["slapen", "onzin"] });
+  expect((await ctx.as<Row>(ID.joost, "get_request", { p_request: id })).request.tasks).toEqual(["slapen"]);
 });

@@ -115,6 +115,7 @@ function HoursModal({ open, onClose, b, defaultRate }: { open: boolean; onClose:
         <label><span className="label">Klaar om</span><input type="time" className="input" value={end} onChange={(e) => setEnd(e.target.value)} /></label>
       </div>
       <label className="mt-3 block"><span className="label">Uurtarief (€)</span><input inputMode="decimal" className="input" value={rate} onChange={(e) => setRate(e.target.value)} /></label>
+      <p className="mt-1 text-xs text-ink-soft">Een ander tarief afgesproken, bijvoorbeeld voor meer kinderen of extra taken? Pas het hier aan.</p>
       <input className="input mt-3" placeholder="Opmerking (optioneel)" value={note} onChange={(e) => setNote(e.target.value)} />
       <div className="mt-4 flex items-center justify-between rounded-2xl bg-card-2 p-4">
         <span className="text-sm text-ink-soft">{euro(hours, false)} uur × €{euro(r || 0)}</span>

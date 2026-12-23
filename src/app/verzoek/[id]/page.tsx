@@ -8,6 +8,7 @@ import { Avatar, Empty, Page, ReportButton, SaveButton, Section, Spinner, Status
 import { SitterSummary } from "@/components/SitterCard";
 import { GuardianDecline, watchStatus, type Watch } from "@/components/Guardian";
 import { ChevronLeft, ChevronRight, Eye, Megaphone, Pencil } from "lucide-react";
+import { RateAdvice } from "@/components/RateHelp";
 import { TaskList, TaskPicker } from "@/components/Tasks";
 import { bunqLink } from "@/components/Fees";
 import { formatDate, formatSlot, fromMinutes, localParts, relativeDay, todayLocal } from "@/lib/domain/time";
@@ -61,7 +62,7 @@ function Summary({ d }: { d: Detail }) {
         {` · oppas ${r.min_sitter_age}+`}
       </p>
       {r.is_urgent && <span className="badge bg-coral text-white">Spoed</span>}
-      {!!r.tasks?.length && <div className="pt-2"><p className="mb-1 text-sm font-semibold">De oppas helpt met</p><TaskList tasks={r.tasks} /></div>}
+      {!!r.tasks?.length && <div className="pt-2"><p className="mb-1 text-sm font-semibold">Wat de oppas kan verwachten</p><TaskList tasks={r.tasks} /></div>}
       {r.note && <p className="mt-2 rounded-2xl bg-surface p-3 text-sm">“{r.note}”</p>}
     </div>
   );
@@ -262,7 +263,7 @@ function CancelRequest({ onConfirm }: { onConfirm: () => void }) {
 }
 
 function SitterView({ d }: { d: Detail }) {
-  const { backend, act } = useApp();
+  const { me, backend, act } = useApp();
   const r = d.request;
   const today = todayLocal();
   const fit = d.my_match?.fit_occurrence_ids ?? [];
@@ -279,6 +280,12 @@ function SitterView({ d }: { d: Detail }) {
         <div><p className="font-semibold">{r.parent_first_name}</p><p className="text-sm text-ink-soft">{r.street} · huisnummer volgt na bevestiging</p></div>
         <span className="ml-auto"><ReportButton targetId={r.parent_id} /></span></div>
       <Summary d={d} />
+      {me && (
+        <details className="card py-3 text-sm">
+          <summary className="cursor-pointer font-bold">Wat is een gebruikelijk tarief hiervoor?</summary>
+          <div className="mt-3"><RateAdvice age={me.age} kids={r.children_count} tasks={r.tasks ?? []} /></div>
+        </details>
+      )}
       {d.my_match?.over_budget && <p className="card border-sun/40 bg-sun/12 text-sm">Je tarief is hoger dan het budget, maar de ouder wil je toch graag zien.</p>}
 
       {confirmed.length > 0 ? (

@@ -1124,7 +1124,7 @@ $$;
 -- Taken die een ouder bij een verzoek kan aanvinken. Medicijnen geven: alleen een oppas van 18+.
 create or replace function public.request_tasks() returns text[]
 language sql immutable as $$
-  select array['eten','fles','luier','bad','bed','voorlezen','spelen','huiswerk','ophalen','brengen','huisdier','medicijnen']
+  select array['slapen','eten','fles','luier','bad','bed','voorlezen','spelen','huiswerk','ophalen','brengen','huisdier','medicijnen']
 $$;
 
 -- Telefoonnummers en e-mailadressen horen niet in vrije tekst: contact loopt via de afspraak.
