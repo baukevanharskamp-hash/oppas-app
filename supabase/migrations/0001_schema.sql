@@ -664,8 +664,8 @@ begin
     raise exception 'Kies een straat uit de lijst.';
   end if;
   v_age := extract(year from age(current_date, p_birthdate))::int;
-  if v_age < 12 then raise exception 'Je moet minstens 12 jaar zijn.'; end if;
-  -- 12–15: alleen via een uitnodiging van een ouder/verzorger, die het account goedkeurt.
+  if v_age < 13 then raise exception 'Je moet minstens 13 jaar zijn.'; end if;
+  -- 13–15: alleen via een uitnodiging van een ouder/verzorger, die het account goedkeurt.
   -- 16–17: maken en beheren hun account zelf. Een ouder koppelen mag, maar hoeft niet. Oppas vragen kan vanaf 18.
   if v_age < 16 and (v.id is null or not v.for_minor or v.guardian_id is null) then
     raise exception 'Ben je jonger dan 16? Vraag je ouder/verzorger om in de app een uitnodiging voor je te maken.';

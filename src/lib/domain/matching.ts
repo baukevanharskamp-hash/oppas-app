@@ -100,6 +100,22 @@ export function endsWithinLimit(start: string, end: string, max: string): boolea
   return e <= m;
 }
 
+/** Vanaf deze leeftijd mag je oppassen. */
+export const MIN_SITTER_AGE = 13;
+
+/**
+ * Wettelijke werktijden voor 13 tot en met 15 jaar (Rijksoverheid): niet voor 07:00 en
+ * tot 19:00, op een vrije dag tot 20:00. De app kent geen schoolvakanties, dus alleen
+ * zaterdag en zondag tellen als vrije dag.
+ */
+export const LEGAL_START = "07:00";
+export const LEGAL_END_WEEKDAY = "19:00";
+export const LEGAL_END_WEEKEND = "20:00";
+export function withinLegalHours(date: string, start: string, end: string): boolean {
+  const limit = isoWeekday(date) >= 6 ? LEGAL_END_WEEKEND : LEGAL_END_WEEKDAY;
+  return toMinutes(start) >= toMinutes(LEGAL_START) && endsWithinLimit(start, end, limit);
+}
+
 export interface MatchOptions { /** Spoedoproep: het vaste rooster telt niet mee (vakantie en andere afspraken wel). */ anyTime?: boolean }
 
 export function evaluateOccurrence(c: Candidate, req: MatchRequest, occ: Occurrence, opts: MatchOptions = {}): Evaluation {
@@ -139,14 +155,15 @@ export function evaluateOccurrence(c: Candidate, req: MatchRequest, occ: Occurre
 
   // 6. Minimale leeftijd.
   const age = ageOn(c.birthdate, occ.date);
-  if (age < req.min_sitter_age) reasons.push("te jong voor dit verzoek");
+  if (age < Math.max(MIN_SITTER_AGE, req.min_sitter_age)) reasons.push("te jong voor dit verzoek");
 
-  // 7. Jonger dan 16: goedgekeurd door ouder en binnen de maximale eindtijd.
+  // 7. Jonger dan 16: goedgekeurd door ouder en binnen de maximale eindtijd
+  //    van de ouder én de wettelijke werktijden.
   //    16 en 17 beheren hun account zelf; is er toch een ouder gekoppeld, dan gelden diens eindtijden.
   const max = isWeekendEvening(occ.date) ? c.max_end_weekend : c.max_end_weekday;
   if (age < 16) {
     if (!c.guardian_approved) reasons.push("wacht op goedkeuring ouder");
-    if (!max || !endsWithinLimit(req.start_time, req.end_time, max)) reasons.push("eindtijd later dan toegestaan");
+    if (!max || !endsWithinLimit(req.start_time, req.end_time, max) || !withinLegalHours(occ.date, req.start_time, req.end_time)) reasons.push("eindtijd later dan toegestaan");
   } else if (age < 18 && max && !endsWithinLimit(req.start_time, req.end_time, max)) {
     reasons.push("eindtijd later dan toegestaan");
   }

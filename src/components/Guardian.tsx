@@ -45,6 +45,7 @@ export function ChildCard({ c }: { c: Me["children"][number] }) {
         <label><span className="label">Vrijdag en zaterdag</span><input type="time" className="input" value={we} onChange={(e) => setWe(e.target.value)} /></label>
       </div>
       <p className="text-xs text-ink-soft">{c.first_name} krijgt alleen verzoeken die vóór deze tijd eindigen. Jij krijgt een kopie van elk bericht dat {c.first_name} krijgt, kunt per verzoek afzeggen en afspraken annuleren.</p>
+      {c.age < 16 && <p className="text-xs text-ink-soft">Tot 16 jaar gelden ook de wettelijke tijden: maandag tot en met vrijdag tot 19.00 uur, zaterdag en zondag tot 20.00 uur. Vul je een latere tijd in, dan telt die pas vanaf 16.</p>}
       {c.approved ? (
         <div className="grid grid-cols-2 gap-2">
           <SaveButton className="btn-ink w-full" onSave={() => backend.call("guardian_set", { p_minor: c.minor_id, p_approve: true, p_max_weekday: wk, p_max_weekend: we })} />

@@ -245,6 +245,11 @@ describe("onboarding en account", () => {
     const kidInv = await ctx.as<Row>(newUser, "create_household_invite", { p_label: "Tim", p_for_minor: true });
     const kid = "00000000-0000-4000-8000-0000000000ab";
     await ctx.db.query("insert into auth.users(id) values ($1)", [kid]);
+    // Een 12-jarige kan zich ook met uitnodiging niet aanmelden; de uitnodiging blijft dan geldig.
+    await expect(ctx.as(kid, "accept_invite", {
+      p_token: kidInv.token, p_first_name: "Tim", p_last_name: "Nieuw", p_birthdate: addDays(todayLocal(), -4600),
+      p_phone: "", p_email: "", p_street_id: street, p_house_number: "1", p_is_parent: false, p_is_sitter: true,
+    })).rejects.toThrow(/minstens 13 jaar/);
     const res = await ctx.as<Row>(kid, "accept_invite", {
       p_token: kidInv.token, p_first_name: "Tim", p_last_name: "Nieuw", p_birthdate: addDays(todayLocal(), -14 * 366),
       p_phone: "", p_email: "", p_street_id: street, p_house_number: "1", p_is_parent: false, p_is_sitter: true,

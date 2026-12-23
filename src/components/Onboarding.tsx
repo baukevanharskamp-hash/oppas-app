@@ -105,7 +105,7 @@ export function Onboarding({ token }: { token: string }) {
                   <span className="block text-lg font-semibold">{label}</span>{sub && <span className="mt-0.5 block text-sm text-ink-soft">{sub}</span>}</button>;
               })}
               <p className="text-sm text-ink-soft">Oppas vragen kan als je in de wijk woont. Oppassen mag ook als je erbuiten woont.</p>
-              <p className="text-sm text-ink-soft">Ben je 12 tot 16 en wil je oppassen? Vraag je ouder/verzorger om in de app een uitnodiging voor jou te maken. Vanaf 16 meld je je gewoon zelf aan.</p>
+              <p className="text-sm text-ink-soft">Ben je 13 tot 16 en wil je oppassen? Vraag je ouder/verzorger om in de app een uitnodiging voor jou te maken. Vanaf 16 meld je je gewoon zelf aan.</p>
             </>
           )}
           <button className="btn-primary w-full" onClick={() => setStep("profiel")}>Verder</button>
@@ -127,8 +127,8 @@ export function Onboarding({ token }: { token: string }) {
             <FacePicker value={face} onChange={setFace} minor={!!inv.for_minor} />
           </div>
           <p className="text-xs text-ink-soft">🔒 Privé. Pas na een bevestigde afspraak zien jij en de ander elkaars naam, telefoon en e-mail; de oppas krijgt dan het huisnummer.</p>
-          {age != null && age < 12 && <p className="text-sm text-red-700">Je moet minstens 12 jaar zijn.</p>}
-          {age != null && age >= 12 && age < 16 && !inv.for_minor && <p className="text-sm text-red-700">Ben je jonger dan 16? Dan meld je je aan via een uitnodiging van je ouder/verzorger.</p>}
+          {age != null && age < 13 && <p className="text-sm text-red-700">Je moet minstens 13 jaar zijn.</p>}
+          {age != null && age >= 13 && age < 16 && !inv.for_minor && <p className="text-sm text-red-700">Ben je jonger dan 16? Dan meld je je aan via een uitnodiging van je ouder/verzorger.</p>}
           <label className="flex items-start gap-2 text-sm"><input type="checkbox" required className="mt-0.5 h-5 w-5 accent-coral" id="akkoord" />
             <span>Ik ga akkoord met de <Link href="/huisregels" className="underline" target="_blank">huisregels</Link> en de <Link href="/privacy" className="underline" target="_blank">privacyverklaring</Link>.</span></label>
           <button className="btn-primary w-full" disabled={busy || !f.first || !f.birth || !face || !addressComplete(addr) || (role.parent && addr.in_area === false)}
