@@ -8,7 +8,8 @@ import { HoursBlock } from "@/components/Hours";
 import { useApp, useRpc } from "@/components/AppProvider";
 import { Gate } from "@/components/Gate";
 import { Avatar, ContactButtons, Empty, Modal, Page, ReportButton, Spinner, StatusBadge } from "@/components/ui";
-import { formatDate, formatSlot, todayLocal } from "@/lib/domain/time";
+import { formatDate, formatSlot, slotInstants, todayLocal } from "@/lib/domain/time";
+import { AddToCalendar } from "@/components/AddToCalendar";
 import type { Booking } from "@/lib/types";
 
 export default function Afspraken() {
@@ -40,6 +41,16 @@ function List() {
       {list.length === 0 ? <Empty>{tab === "komend" ? "Geen komende afspraken." : "Nog niets geweest."}</Empty> : <div className="grid gap-5 lg:grid-cols-2 lg:items-start">{list.map((b) => <BookingCard key={b.id} b={b} />)}</div>}
     </Page>
   );
+}
+
+function calEvent(b: Booking, showContact: boolean) {
+  const { start, end } = slotInstants(b.date, b.start_time, b.end_time);
+  const kids = `${b.children_count} ${b.children_count === 1 ? "kind" : "kinderen"}${b.children_ages?.length ? ` (${b.children_ages.join(", ")} jaar)` : ""}`;
+  const title = b.role === "oppas" ? `Oppassen bij ${b.parent.first_name}` : b.role === "ouder" ? `Oppas: ${b.sitter.first_name}` : `${b.sitter.first_name} past op bij ${b.parent.first_name}`;
+  // Adres alleen als het voor jou al zichtbaar is (na bevestiging en afronden); anders alleen de straat.
+  const location = [showContact && b.parent.house_number ? `${b.parent.street} ${b.parent.house_number}` : b.parent.street, "Muiden"].filter(Boolean).join(", ");
+  const description = [kids, "Via Oppassen in de Bouvy Wijk"].join("\n");
+  return { uid: b.id, title, start, end, location, description };
 }
 
 function BookingCard({ b }: { b: Booking }) {
@@ -90,6 +101,8 @@ function BookingCard({ b }: { b: Booking }) {
       ) : b.status === "voorgesteld" ? (
         <p className="text-sm text-ink-soft">Wacht op bevestiging. Daarna zien jullie elkaars nummer.</p>
       ) : b.cancel_reason ? <p className="text-sm text-ink-soft">Reden: {b.cancel_reason}</p> : null}
+
+      {b.status === "bevestigd" && b.date >= today && <AddToCalendar event={calEvent(b, showContact)} />}
 
       <HoursBlock b={b} />
 
