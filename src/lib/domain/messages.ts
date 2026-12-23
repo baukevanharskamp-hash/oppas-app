@@ -101,10 +101,10 @@ export const msg = {
     body: `${from} stuurde je een bericht over jullie oppasafspraak.`,
     url: `/chat/${bookingId}`,
   }),
-  nieuweReactie: (r: Req, sitter: string): Message => ({
+  nieuweReactie: (r: Req, sitter: string, end = r.end_time): Message => ({
     kind: "nieuwe_reactie",
     title: `${sitter} kan oppassen`,
-    body: `${sitter} heeft gereageerd op je verzoek voor ${when(r)}.`,
+    body: `${sitter} heeft gereageerd op je verzoek voor ${when(r)}.${end !== r.end_time ? ` ${sitter} kan tot ${end.slice(0, 5)}.` : ""}`,
     url: `/verzoek/${r.id}`,
   }),
   geannuleerd: (r: Req, date: string, by: string, reason: string): Message => ({

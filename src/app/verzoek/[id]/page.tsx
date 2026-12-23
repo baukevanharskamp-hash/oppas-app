@@ -9,6 +9,7 @@ import { SitterSummary } from "@/components/SitterCard";
 import { GuardianDecline, watchStatus, type Watch } from "@/components/Guardian";
 import { ChevronLeft, ChevronRight, Eye, Megaphone, Pencil } from "lucide-react";
 import { RateAdvice } from "@/components/RateHelp";
+import { ShiftEnd, clock, useShiftEnds } from "@/components/ShiftEnd";
 import { TaskList, TaskPicker } from "@/components/Tasks";
 import { bunqLink } from "@/components/Fees";
 import { formatDate, formatSlot, fromMinutes, localParts, relativeDay, todayLocal } from "@/lib/domain/time";
@@ -86,6 +87,7 @@ function OwnerView({ d }: { d: Detail }) {
   const statOf = (id: string) => stats?.find((x) => x.id === id);
   const [editing, setEditing] = useState(false);
   const [idx, setIdx] = useState(0);
+  const ends = useShiftEnds();
   const list = [...bySitter.values()];
   const cur = list.length ? list[Math.min(idx, list.length - 1)] : null;
   const hasConfirmed = activeBookings.some((b) => b.status === "bevestigd" || b.status === "afgerond");
@@ -115,7 +117,7 @@ function OwnerView({ d }: { d: Detail }) {
         <Section title="Gekozen">
           {activeBookings.map((b) => {
             const o = d.occurrences.find((x) => x.id === b.occurrence_id);
-            return <div key={b.id} className="card flex items-center justify-between"><span><strong>{b.sitter_first_name}</strong> · {o && formatDate(o.date)}</span><StatusBadge status={b.status} /></div>;
+            return <div key={b.id} className="card flex items-center justify-between"><span><strong>{b.sitter_first_name}</strong> · {o && formatDate(o.date)}{ends.find(r.id, b.sitter_id) ? ` · tot ${clock(ends.find(r.id, b.sitter_id)!)} uur` : ""}</span><StatusBadge status={b.status} /></div>;
           })}
           <Link href="/afspraken" className="block text-center text-sm underline">Bevestigt de oppas, dan rond je de afspraak af bij Afspraken en zie je het nummer</Link>
         </Section>
@@ -142,6 +144,7 @@ function OwnerView({ d }: { d: Detail }) {
                 {statOf(x.sitter.id) && <StatLine s={statOf(x.sitter.id)!} />}
                 <div className="flex flex-wrap gap-2 text-xs">
                   {r.kind === "wekelijks" && <span className="badge bg-sky/12 text-sky">Kan op {can.length} van {x.total_count} datums</span>}
+                  {ends.find(r.id, x.sitter.id) && ends.find(r.id, x.sitter.id) !== r.end_time && <span className="badge bg-sun/25 text-amber-700">Kan tot {clock(ends.find(r.id, x.sitter.id)!)} uur</span>}
                   {x.over_budget && <span className="badge bg-sun/25 text-amber-700">Boven budget</span>}
                 </div>
                 {!already && canOpen.length > 0 && (
@@ -264,6 +267,9 @@ function CancelRequest({ onConfirm }: { onConfirm: () => void }) {
 
 function SitterView({ d }: { d: Detail }) {
   const { me, backend, act } = useApp();
+  const [until, setUntil] = useState<string | null>(null);
+  const ends = useShiftEnds();
+  const agreed = me ? ends.find(d.request.id, me.id) : undefined;
   const r = d.request;
   const today = todayLocal();
   const fit = d.my_match?.fit_occurrence_ids ?? [];
@@ -293,6 +299,7 @@ function SitterView({ d }: { d: Detail }) {
       ) : proposed.length > 0 ? (
         <div className="card space-y-3 border-2 border-sun">
           <p className="font-semibold">{r.parent_first_name} heeft jou gekozen{proposed.length > 1 ? ` voor ${proposed.length} datums` : ""}!</p>
+          {agreed && <p className="text-sm">Jij past op tot <strong>{clock(agreed)} uur</strong>.</p>}
           {r.kind === "wekelijks" && <ul className="text-sm">{proposed.map((b) => <li key={b.id}>• {formatDate(d.occurrences.find((o) => o.id === b.occurrence_id)?.date ?? "")}</li>)}</ul>}
           <p className="text-sm text-ink-soft">Bevestig je, dan rondt {r.parent_first_name} de afspraak af. Daarna zien jullie elkaars naam, telefoon en e-mail, krijg je het adres en kunnen jullie chatten.</p>
           <button className="btn-primary w-full" onClick={() => act(() => backend.call("confirm_bookings", { p_request: r.id }), "Bevestigd! Je vindt alles bij Afspraken.")}>Bevestigen</button>
@@ -313,12 +320,16 @@ function SitterView({ d }: { d: Detail }) {
               </div>
             </div>
           )}
+          {me && <ShiftEnd requestId={r.id} sitterId={me.id} start={r.start_time} end={r.end_time} onChange={setUntil} />}
           {answer && <p className="text-center text-sm text-ink-soft">Je antwoord: <strong>{answer === "interesse" ? "Ik kan" : "Ik kan niet"}</strong>. Je kunt het nog aanpassen.</p>}
           <div className="grid grid-cols-2 gap-2">
             <button className="btn-ghost" onClick={() => act(() => backend.call("respond", { p_request: r.id, p_answer: "afgewezen", p_occurrence_ids: null }), "Doorgegeven. Bedankt!")}>Ik kan niet</button>
             <button className="btn-primary" disabled={r.kind === "wekelijks" && sel.length === 0}
-              onClick={() => act(() => backend.call("respond", { p_request: r.id, p_answer: "interesse",
-                p_occurrence_ids: r.kind === "wekelijks" && sel.length < openFit.length ? sel : null }), `${r.parent_first_name} ziet nu dat je kunt.`)}>Ik kan</button>
+              onClick={() => act(async () => {
+                if (until && me) await backend.call("set_shift_end", { p_request: r.id, p_sitter: me.id, p_end: until });
+                return backend.call("respond", { p_request: r.id, p_answer: "interesse",
+                  p_occurrence_ids: r.kind === "wekelijks" && sel.length < openFit.length ? sel : null });
+              }, `${r.parent_first_name} ziet nu dat je kunt.`)}>Ik kan</button>
           </div>
         </div>
       )}
@@ -329,6 +340,7 @@ function SitterView({ d }: { d: Detail }) {
 /** Voor de gekoppelde ouder van een tiener-oppas: meekijken en zo nodig afzeggen. */
 function GuardianView({ d }: { d: Detail }) {
   const r = d.request;
+  const { me } = useApp();
   return (
     <Page title="Meekijken" subtitle="Verzoek aan je kind" back="/kinderen">
       <div className="flex items-center gap-3 px-1"><Avatar name={r.parent_first_name ?? "?"} url={r.parent_photo_url} />
@@ -342,6 +354,8 @@ function GuardianView({ d }: { d: Detail }) {
             <div className="flex items-center gap-3"><span className="icon-tile bg-violet/12 text-violet"><Eye size={20} /></span>
               <span className={`badge ${cls}`}>{label}</span></div>
             <p className="text-sm text-ink-soft">Je krijgt een kopie van elk bericht dat {w.first_name} krijgt. {w.confirmed ? "Annuleren kan bij Afspraken." : `Wil je niet dat ${w.first_name} hier oppast? Zeg dan af namens ${w.first_name}.`}</p>
+            {!w.confirmed && !w.proposed && w.answer !== "afgewezen" && r.status === "open" && (me?.children.find((c) => c.minor_id === w.minor_id)?.age ?? 16) < 16 &&
+              <ShiftEnd requestId={r.id} sitterId={w.minor_id} name={w.first_name} start={r.start_time} end={r.end_time} />}
             {w.confirmed ? <Link href="/afspraken" className="btn-ghost w-full">Naar de afspraak</Link>
               : w.answer !== "afgewezen" && r.status === "open" && <GuardianDecline requestId={r.id} minorId={w.minor_id} name={w.first_name} />}
           </div>

@@ -36,11 +36,12 @@ function OfferForm({ onDone }: { onDone: () => void }) {
   const { me, backend } = useApp();
   const today = todayLocal();
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(today, i)), [today]);
-  // Onder de 16 uiterlijk tot 22:00; de ouder kan een vroegere tijd instellen. Na middernacht (vóór 06:00) wordt ook 22:00.
+  // Onder de 16 is de grens de tijd die ouder en kind samen kozen; vóór 06:00 betekent na middernacht.
   const young = !!me && me.age < 16;
+  const night = (t: string) => (t < "06:00" ? "1" : "0") + t;
   const maxFor = (d: string) => young ? me.guardians.filter((x) => x.approved)
     .map((x) => (isWeekendEvening(d) ? x.max_end_weekend : x.max_end_weekday).slice(0, 5))
-    .filter((t) => t >= "06:00" && t < "22:00").sort()[0] ?? "22:00" : undefined;
+    .sort((a, b) => night(a).localeCompare(night(b)))[0] : undefined;
   const endFor = (d: string) => maxFor(d) ?? "23:00";
   const [date, setDate] = useState(days.find(isWeekendEvening) ?? today);
   const [start, setStart] = useState(young ? "17:00" : "19:00");
@@ -58,7 +59,7 @@ function OfferForm({ onDone }: { onDone: () => void }) {
         <label className="min-w-0 text-sm">Van<input type="time" step={900} className="input mt-1" value={start} onChange={(e) => setStart(e.target.value)} /></label>
         <label className="min-w-0 text-sm">Tot<input type="time" step={900} className="input mt-1" value={end} onChange={(e) => setEnd(e.target.value)} /></label>
       </div>
-      {max && <p className="text-sm text-ink-soft">Op deze dag mag je oppassen tot {max}.</p>}
+      {max && <p className="text-sm text-ink-soft">Jullie hebben gekozen: op deze dag tot {max}.</p>}
       <p className="text-sm text-ink-soft">Ouders zien je profiel met dit moment erbij. Je beslist bij elk verzoek nog zelf. Dit gaat voor je vaste rooster.</p>
       <SaveButton className="btn-primary w-full" okText="Ouders zien nu dat je kunt." onSave={() => backend.call("add_offer", { p_date: date, p_start: start, p_end: end })} onSaved={onDone}>Doorgeven</SaveButton>
     </div>

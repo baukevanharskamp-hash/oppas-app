@@ -20,7 +20,7 @@ export const RELEASES: Release[] = [
   },
   {
     version: "1.4", date: "2026-12-23", items: [
-      { text: "Oppassen kan nu vanaf 13 jaar. Onder de 16 kan dat tot 22.00 uur. Vanaf 16 bepaal je zelf hoe laat het wordt." },
+      { text: "Oppassen kan nu vanaf 13 jaar. Onder de 16 adviseren we tot 22.00 uur. De oppas en de ouder kiezen zelf de eindtijd, ook per oppasdienst." },
       { text: "Zet je account een week of een maand op pauze. Daarna doe je vanzelf weer mee." },
       { text: "Zet een bevestigde afspraak in je agenda: Apple, Google, Outlook of als .ics-bestand." },
       { text: "Op de startpagina staat nu uitleg voor jouw rol: hoe het werkt, veiligheid en veelgestelde vragen." },

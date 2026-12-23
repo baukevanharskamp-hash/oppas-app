@@ -10,6 +10,7 @@ import { useApp, useRpc } from "@/components/AppProvider";
 import { Gate } from "@/components/Gate";
 import { Avatar, ContactButtons, Empty, Modal, Page, ReportButton, Spinner, StatusBadge } from "@/components/ui";
 import { formatDate, formatSlot, slotInstants, todayLocal } from "@/lib/domain/time";
+import { useBookingsWithEnd } from "@/components/ShiftEnd";
 import { AddToCalendar } from "@/components/AddToCalendar";
 import type { Booking } from "@/lib/types";
 
@@ -18,7 +19,7 @@ export default function Afspraken() {
 }
 
 function List() {
-  const { data } = useRpc<Booking[]>("my_bookings");
+  const data = useBookingsWithEnd(useRpc<Booking[]>("my_bookings").data);
   const params = useSearchParams();
   const [tab, setTab] = useState<"komend" | "geweest">(params.get("tab") === "geweest" ? "geweest" : "komend");
   const { mode, dual } = useApp();

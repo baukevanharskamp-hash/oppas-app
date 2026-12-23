@@ -199,18 +199,18 @@ describe("vrije momenten", () => {
     await ctx.as(ID.ruben, "delete_offer", { p_id: mine.id });
     expect(await seen(ID.joost)).toEqual([]);
   });
-  test("onder de 16 tot 22:00 of de vroegere tijd van de ouder; de ouder krijgt bericht", async () => {
-    const parentMax = (t: string) => ctx.db.query("update guardian_links set max_end_weekday = $2, max_end_weekend = $2 where minor_id = $1", [ID.lotte, t]);
-    await parentMax("23:30"); // Lotte is 15
-    await expect(add(ID.lotte, "19:00", "22:30")).rejects.toThrow(/tot 22:00/);
-    await expect(add(ID.lotte, "19:00", "00:30")).rejects.toThrow(/tot 22:00/);
-    await parentMax("00:30");
-    await expect(add(ID.lotte, "19:00", "23:00")).rejects.toThrow(/tot 22:00/);
-    await add(ID.lotte, "19:00", "22:00");
-    await parentMax("21:00");
+  test("onder de 16 tot de tijd die ouder en kind kozen; de ouder krijgt bericht", async () => {
+    const family = (t: string) => ctx.db.query("update guardian_links set max_end_weekday = $2, max_end_weekend = $2 where minor_id = $1", [ID.lotte, t]);
+    await family("21:00"); // Lotte is 15
     await expect(add(ID.lotte, "19:00", "22:00")).rejects.toThrow(/tot 21:00/);
+    await expect(add(ID.lotte, "19:00", "00:30")).rejects.toThrow(/tot 21:00/);
+    await expect(add(ID.lotte, "21:30", "20:00")).rejects.toThrow(/tot 21:00/);
+    await add(ID.lotte, "19:00", "21:00");
+    await family("00:30");
+    await add(ID.lotte, "19:00", "00:30");
+    await expect(add(ID.lotte, "19:00", "01:00")).rejects.toThrow(/tot 00:30/);
     await ctx.db.query("update user_birthdate set birthdate = current_date - interval '16 years 2 months' where user_id = $1", [ID.lotte]);
-    await add(ID.lotte, "19:00", "23:30"); // vanaf 16 bepaalt de oppas zelf
+    await add(ID.lotte, "19:00", "01:00"); // vanaf 16 bepaalt de oppas zelf
     await ctx.engine.processEvents(noon);
     const g = await ctx.db.query<Row>("select guardian_id from guardian_links where minor_id = $1", [ID.lotte]);
     const n = await ctx.db.query<Row>("select user_id from notification_log where dedupe_key like 'vrij_moment:%'");
@@ -231,7 +231,7 @@ describe("vrije momenten", () => {
     expect(ok(c)).toBe(true);
     expect(ok(c, { ...r, end_time: "01:00" })).toBe(false);
     expect(ok({ ...c, bookings: [{ date: "2027-01-04", start_time: "20:00", end_time: "21:00" }] })).toBe(false);
-    expect(ok({ ...c, birthdate: "2012-01-01", guardian_approved: true, max_end_weekday: "21:00", max_end_weekend: "21:00" })).toBe(false);
+    expect(ok({ ...c, birthdate: "2012-01-01", guardian_approved: true, max_end_weekday: "19:30", max_end_weekend: "19:30" })).toBe(false);
   });
 });
 

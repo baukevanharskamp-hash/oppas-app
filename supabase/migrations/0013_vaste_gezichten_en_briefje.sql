@@ -203,15 +203,11 @@ begin
     raise exception 'Je hebt op deze dag afwezigheid ingevuld. Haal die eerst weg.';
   end if;
   if member_age(v_uid, p_date) < 13 then raise exception 'Oppassen kan vanaf 13 jaar.'; end if;
-  -- Onder de 16 uiterlijk tot 22:00, of vroeger als de ouder dat instelde. Een tijd na middernacht (vóór 06:00) wordt dus ook 22:00.
-  if member_age(v_uid, p_date) < 16 then
-    select min(least(case when m < time '06:00' then time '22:00' else m end, time '22:00')) into v_max
-      from (select case when extract(isodow from p_date) in (5, 6) then max_end_weekend else max_end_weekday end as m
-            from guardian_links where minor_id = v_uid and approved_at is not null) g;
-    v_max := coalesce(v_max, time '22:00');
-    if p_end <= p_start or p_end > v_max then
-      raise exception 'Op deze dag mag je oppassen tot %.', to_char(v_max, 'HH24:MI');
-    end if;
+  -- Onder de 16 geldt de tijd die ouder en kind samen hebben gekozen (family_end). Vóór 06:00 betekent na middernacht.
+  v_max := family_end(v_uid, p_date);
+  if v_max is not null and end_minutes(p_start, p_end)
+      > extract(epoch from v_max) / 60 + (case when v_max < time '06:00' then 1440 else 0 end) then
+    raise exception 'Jullie hebben gekozen dat je op deze dag tot % oppast.', to_char(v_max, 'HH24:MI');
   end if;
   v_new := not exists (select 1 from sitter_offers where sitter_id = v_uid and date = p_date);
   insert into sitter_offers(sitter_id, date, start_time, end_time) values (v_uid, p_date, p_start, p_end)
