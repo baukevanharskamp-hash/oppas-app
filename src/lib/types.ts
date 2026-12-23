@@ -8,7 +8,7 @@ export interface Me {
   photo_url: string | null; contact_channels: Channel[];
   last_name: string; phone: string; email: string; house_number: string; postcode?: string; birthdate: string; age: number;
   iban: string; pay_link: string;
-  sitter: { experience_tags: string[]; experience_text: string; hourly_rate: number } | null;
+  sitter: { experience_tags: string[]; experience_text: string; hourly_rate: number; show_repeat?: boolean } | null;
   push_count: number;
   guardians: { guardian_id: string; first_name: string; approved: boolean; max_end_weekday: string; max_end_weekend: string }[];
   children: { minor_id: string; first_name: string; status: string; approved: boolean; age: number; max_end_weekday: string; max_end_weekend: string }[];
@@ -21,6 +21,8 @@ export interface RequestRow {
   children_count: number; children_ages: number[]; min_sitter_age: number; note: string; tasks?: string[]; is_urgent: boolean;
   escalate_after_minutes: number; status: "open" | "ingevuld" | "geannuleerd"; created_at: string;
   parent_first_name?: string; parent_photo_url?: string | null; street?: string;
+  /** Tot dit moment ligt het verzoek alleen bij de vaste oppassers (null = bij iedereen die past). */
+  regulars_until?: string | null;
 }
 
 export interface Occurrence { id: string; request_id: string; date: string; status: "open" | "ingevuld" | "geannuleerd" }
@@ -28,7 +30,15 @@ export interface Occurrence { id: string; request_id: string; date: string; stat
 export interface PublicSitter {
   id: string; first_name: string; street: string; photo_url: string | null; age: number; is_minor: boolean;
   experience_tags: string[]; experience_text: string; hourly_rate: number;
+  /** Aantal gezinnen dat deze oppas vaker vroeg; alleen gevuld vanaf drie en als de oppas het toont. */
+  repeat_families?: number | null;
 }
+
+/** Oppasbriefje van een huishouden. */
+export interface SitterNote { bedtime: string; food: string; house: string; emergency: string; doctor: string; health: string; other: string; updated_at?: string }
+
+/** Vrij moment dat een oppas zelf doorgaf. */
+export interface Offer { id: string; date: string; start_time: string; end_time: string; sitter?: PublicSitter }
 
 export interface Person { id: string; first_name: string; photo_url?: string | null; street: string; last_name?: string | null; phone?: string | null; email?: string | null; house_number?: string | null; age?: number;
   iban?: string | null; pay_link?: string | null; hourly_rate?: number | null }
@@ -36,7 +46,7 @@ export interface Person { id: string; first_name: string; photo_url?: string | n
 export interface Booking {
   id: string; status: "voorgesteld" | "bevestigd" | "geannuleerd" | "afgerond"; request_id: string; occurrence_id: string;
   date: string; start_time: string; end_time: string; children_count: number; children_ages: number[]; note: string;
-  role: "ouder" | "oppas" | "meekijker"; has_feedback: boolean; unlocked?: boolean; chat_open?: boolean; parent: Person; sitter: Person;
+  role: "ouder" | "oppas" | "meekijker"; has_feedback: boolean; has_note?: boolean; unlocked?: boolean; chat_open?: boolean; parent: Person; sitter: Person;
   sitter_guardians: { first_name: string; last_name: string | null; phone: string | null; email: string | null }[];
   cancel_reason: string | null;
   hours: HoursClaim | null;

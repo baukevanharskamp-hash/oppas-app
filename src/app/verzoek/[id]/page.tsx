@@ -10,7 +10,7 @@ import { GuardianDecline, watchStatus, type Watch } from "@/components/Guardian"
 import { ChevronLeft, ChevronRight, Eye, Megaphone, Pencil } from "lucide-react";
 import { TaskList, TaskPicker } from "@/components/Tasks";
 import { bunqLink } from "@/components/Fees";
-import { formatDate, formatSlot, todayLocal } from "@/lib/domain/time";
+import { formatDate, formatSlot, fromMinutes, localParts, relativeDay, todayLocal } from "@/lib/domain/time";
 import type { Occurrence, PublicSitter, RequestRow } from "@/lib/types";
 
 interface Resp { sitter: PublicSitter; answer: string; occurrence_id: string | null; fit_occurrence_ids: string[]; total_count: number; over_budget: boolean }
@@ -20,6 +20,8 @@ interface Detail {
   my_match: { fit_occurrence_ids: string[]; total_count: number; over_budget: boolean } | null;
   my_responses: { answer: string; occurrence_id: string | null }[]; my_bookings: BookingLite[];
   responses: Resp[] | null; matched_count: number | null; bookings: BookingLite[] | null;
+  /** Voornamen van wie eerst gevraagd is, zolang de rest nog wacht. */
+  first_asked?: string[] | null;
   watching?: Watch[];
   boost?: { created_at: string; reached: number | null } | null;
 }
@@ -93,7 +95,14 @@ function OwnerView({ d }: { d: Detail }) {
       {r.status === "open" && !editing && (
         <button className="btn-ghost w-full" onClick={() => setEditing(true)}><Pencil size={16} /> Verzoek aanpassen</button>
       )}
-      {r.status !== "geannuleerd" && (
+      {r.status === "open" && r.regulars_until && (
+        <div className="card space-y-3 bg-sun/20">
+          <p className="text-sm"><strong className="block font-display text-[16px]">Eerst gevraagd: {(d.first_asked ?? []).join(", ")}</strong>
+            Is er {until(r.regulars_until)} nog niemand die kan, dan vraagt de app vanzelf de andere oppassers die passen.</p>
+          <button className="btn-ghost w-full" onClick={() => act(() => backend.call("open_to_all", { p_request: r.id }), "Je verzoek gaat nu naar iedereen die past.")}>Vraag nu ook de rest</button>
+        </div>
+      )}
+      {r.status !== "geannuleerd" && !(r.status === "open" && r.regulars_until) && (
         <p className="px-1 text-sm text-ink-soft">
           {d.matched_count ? `${d.matched_count} ${d.matched_count === 1 ? "buur past" : "buren passen"} bij dit verzoek en ${d.matched_count === 1 ? "heeft" : "hebben"} een melding gekregen.` :
             "Er is nog niemand die past. Pas tijd, budget of minimale leeftijd aan, of vraag het later opnieuw."}
@@ -170,6 +179,12 @@ function OwnerView({ d }: { d: Detail }) {
       )}
     </Page>
   );
+}
+
+/** "vandaag om 21:30" */
+function until(at: string) {
+  const { date, minutes } = localParts(new Date(at));
+  return `${relativeDay(date)} om ${fromMinutes(minutes)}`;
 }
 
 /** Spoedoproep: zeldzaam en bewust, zodat oppassers niet te vaak gestoord worden. */

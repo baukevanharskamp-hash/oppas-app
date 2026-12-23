@@ -8,7 +8,7 @@ import { showPostcode } from "@/lib/address";
 import { DEMO } from "@/lib/config";
 
 interface Overview {
-  settings: { wijk_name: string; sms_enabled: boolean; sms_monthly_limit_eur: number; sms_cost_eur: number; admin_priority_minutes: number };
+  settings: { wijk_name: string; sms_enabled: boolean; sms_monthly_limit_eur: number; sms_cost_eur: number; admin_priority_minutes: number; cron_last_at?: string | null };
   streets: { id: string; name: string; active: boolean; outside?: boolean }[];
   postcodes: string[];
   invites: { id: string; token: string; label: string; for_minor: boolean; created_at: string; expires_at: string; used_at: string | null; used_by_name: string | null }[];
@@ -196,6 +196,7 @@ function Sms({ d }: { d: Overview }) {
         </div>
         <label className="block"><span className="label">Naam van de wijk</span><input className="input" value={wijk} onChange={(e) => setWijk(e.target.value)} /></label>
         <p className="text-xs text-ink-soft">Sms gaat alleen als dit aan staat én de sms-dienst op de server is ingesteld (zie README). Is de limiet bereikt, dan valt de app terug op het volgende kanaal.</p>
+        <p className="text-xs text-ink-soft">Automatische ronde (herinneringen, uitgestelde meldingen, eerst je vaste oppassers): {d.settings.cron_last_at ? `laatst gedraaid op ${new Date(d.settings.cron_last_at).toLocaleString("nl-NL", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Amsterdam" })}.` : "nog nooit gedraaid. Stel de cron in (zie README). Tot die tijd gaan verzoeken meteen naar iedereen die past."}</p>
         <SaveButton onSave={() => backend.call("admin_update_settings", { p_wijk: wijk, p_sms_enabled: on, p_limit: Number(limit.replace(",", ".")) || 0, p_cost: Number(cost.replace(",", ".")) || 0 })} />
       </div>
     </Section>

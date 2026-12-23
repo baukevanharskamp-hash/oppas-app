@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useApp, useRpc } from "@/components/AppProvider";
 import { Gate } from "@/components/Gate";
+import { MyOffers } from "@/components/Offers";
 import { Empty, Page, SaveButton, Section, Spinner } from "@/components/ui";
 import { formatDate, todayLocal, toMinutes, fromMinutes, weekdayName, weekdayShort } from "@/lib/domain/time";
 
@@ -102,6 +103,7 @@ function Editor() {
       </div>
       <SaveButton className="btn-primary w-full" disabled={!dirty} okText="Beschikbaarheid opgeslagen." onSave={save}>Rooster opslaan</SaveButton>
 
+      <MyOffers />
       <NotMoments rules={data.rules.filter((r) => r.kind === "niet_beschikbaar")} />
       <Holidays exceptions={data.exceptions} />
     </Page>

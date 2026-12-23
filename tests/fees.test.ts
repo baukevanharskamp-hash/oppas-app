@@ -40,7 +40,7 @@ describe("bijdrage na bevestigde afspraak", () => {
     expect((await booking(ID.noor, id)).parent.house_number ?? null).toBeNull();
     expect((await booking(ID.joost, id)).unlocked).toBe(false);
     const n = await ctx.db.query<Row>("select body from notification_log where user_id = $1 and kind = 'bevestigd'", [ID.joost]);
-    expect(n.rows[0].body).toMatch(/winstoogmerk/);
+    expect(n.rows[0].body).toMatch(/bijdrage van €1,00 voor de app/);
 
     const f = await ctx.as<Row>(ID.joost, "fee_request", { p_request: id });
     expect(f.code).toMatch(/^[0-9]{5}$/);

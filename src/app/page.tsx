@@ -2,11 +2,12 @@
 import { FeeCards } from "@/components/Fees";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Eye, Bell, CalendarHeart, ChevronRight, Clock3, Inbox, PauseCircle, Plus, Settings2, Smartphone, Sparkles, UserCheck, Users, Zap } from "lucide-react";
+import { Eye, Bell, CalendarHeart, NotebookPen, ChevronRight, Clock3, Inbox, PauseCircle, Plus, Settings2, Smartphone, Sparkles, UserCheck, Users, Zap } from "lucide-react";
 import { useApp, useRpc } from "@/components/AppProvider";
 import { Gate } from "@/components/Gate";
 import { WelcomeInfo } from "@/components/WelcomeInfo";
 import { Avatar, Empty, IconButton, Page, Section, StatusBadge } from "@/components/ui";
+import { MyOffers, OpenOffers } from "@/components/Offers";
 import { PushPrompt } from "@/components/Push";
 import { formatSlot, relativeDay, slotInstants, todayLocal } from "@/lib/domain/time";
 import type { Booking, RequestRow, Occurrence } from "@/lib/types";
@@ -124,6 +125,7 @@ function Dashboard() {
         {isSitter && <Tile href="/beschikbaarheid" Icon={Clock3} tone="bg-violet text-white" title="Mijn rooster" sub="Wanneer kun je?" />}
         <Tile href="/afspraken" Icon={CalendarHeart} tone="bg-mint text-white" title="Afspraken" sub={`${upcoming.length} gepland`} />
         {me.is_admin && <Tile href="/beheer" Icon={Settings2} tone="bg-ink text-bg" title="Beheer" sub="Leden & invites" />}
+        {isParent && <Tile href="/oppasbriefje" Icon={NotebookPen} tone="bg-sun text-ink" title="Oppasbriefje" sub="Eén keer invullen" />}
         {me.children.length > 0 && <Tile href="/kinderen" Icon={Eye} tone="bg-violet text-white" title="Meekijken" sub={me.children.map((c) => c.first_name).join(" & ")} />}
         {isParent && !me.is_admin && me.children.length === 0 && <Tile href="/profiel#kinderen" Icon={Users} tone="bg-sky text-white" title="Huishouden" sub="Uitnodigen" />}
       </div>
@@ -159,6 +161,9 @@ function Dashboard() {
         </Section>
       )}
 
+      {isSitter && <MyOffers />}
+      {isParent && <OpenOffers />}
+
       {isParent && openReqs.length > 0 && (
         <Section title="Jouw open verzoeken">
           {openReqs.map((r) => (
@@ -166,7 +171,7 @@ function Dashboard() {
               <span className={`icon-tile ${r.interest_count > 0 ? "bg-coral/12 text-coral" : "bg-card-2 text-ink-soft"}`}><Users size={22} /></span>
               <span className="min-w-0 flex-1">
                 <span className="block font-bold">{relativeDay(r.start_date)} · {formatSlot(r.start_time, r.end_time)}{r.kind === "wekelijks" ? " · wekelijks" : ""}</span>
-                <span className="text-sm text-ink-soft">{r.interest_count > 0 ? `${r.interest_count} ${r.interest_count === 1 ? "reactie" : "reacties"}, kies iemand` : r.matched_count > 0 ? `${r.matched_count} passende oppassers gevraagd` : "Nog niemand die past. Probeer een ander tijdstip of budget."}</span>
+                <span className="text-sm text-ink-soft">{r.interest_count > 0 ? `${r.interest_count} ${r.interest_count === 1 ? "reactie" : "reacties"}, kies iemand` : r.regulars_until ? "Eerst gevraagd bij je vaste oppas" : r.matched_count > 0 ? `${r.matched_count} passende oppassers gevraagd` : "Nog niemand die past. Probeer een ander tijdstip of budget."}</span>
               </span>
               {r.interest_count > 0 ? <span className="flex h-8 min-w-8 items-center justify-center rounded-full bg-coral px-2 text-sm font-extrabold text-white">{r.interest_count}</span> : <ChevronRight size={20} className="text-ink-soft" />}
             </Link>

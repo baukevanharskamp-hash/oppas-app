@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { MessageCircle } from "lucide-react";
 import { useSearchParams } from "next/navigation";
+import { NoteButton } from "@/components/SitterNote";
 import { HoursBlock } from "@/components/Hours";
 import { useApp, useRpc } from "@/components/AppProvider";
 import { Gate } from "@/components/Gate";
@@ -101,6 +102,8 @@ function BookingCard({ b }: { b: Booking }) {
       ) : b.status === "voorgesteld" ? (
         <p className="text-sm text-ink-soft">Wacht op bevestiging. Daarna zien jullie elkaars nummer.</p>
       ) : b.cancel_reason ? <p className="text-sm text-ink-soft">Reden: {b.cancel_reason}</p> : null}
+
+      {(b.role === "oppas" || (live && b.date >= today)) && <NoteButton bookingId={b.id} role={b.role} hasNote={!!b.has_note} />}
 
       {b.status === "bevestigd" && b.date >= today && <AddToCalendar event={calEvent(b, showContact)} />}
 

@@ -35,7 +35,7 @@ export const msg = {
     kind: "bevestigd",
     title: "Oppas gevonden",
     body: Number(r.fee_eur) > 0
-      ? `${sitter} past op ${when(r)}. Rond de afspraak af bij Afspraken met een bijdrage van €${euro(Number(r.fee_eur))} voor de app (zonder winstoogmerk, alleen voor de onkosten). Daarna zien jullie elkaars nummer.`
+      ? `${sitter} past op ${when(r)}. Rond de afspraak af bij Afspraken met een bijdrage van €${euro(Number(r.fee_eur))} voor de app. Daarna zien jullie elkaars nummer.`
       : `${sitter} past op ${when(r)}. Jullie kunnen nu elkaars nummer zien.`,
     url: `/afspraken`,
   }),
@@ -169,6 +169,12 @@ export const msg = {
       url: `/beheer#leden`,
     };
   },
+  vrijMoment: (child: string, date: string, start: string, end: string): Message => ({
+    kind: "vrij_moment",
+    title: `${child} geeft een vrij moment door`,
+    body: `${child} laat ouders in de wijk weten dat oppassen kan op ${formatDate(date)} ${formatSlot(start, end)}. Jouw eindtijden blijven gelden en je krijgt bericht van elk verzoek.`,
+    url: `/kinderen`,
+  }),
   meldingBeheer: (): Message => ({
     kind: "melding_beheer",
     title: "Nieuwe melding voor de beheerder",

@@ -72,6 +72,18 @@ export function planDeliveries(r: RecipientInfo, avail: ChannelAvailability, o: 
   return out;
 }
 
+/**
+ * Tot wanneer een verzoek alleen bij de vaste oppassers ligt. De stille uren tellen niet als wachttijd,
+ * en we wachten hooguit de helft van de tijd die er nog is tot het oppassen begint.
+ */
+export function holdUntil(now: Date, minutes: number, startsAt: Date, urgent: boolean): Date {
+  const from = respectQuiet(now, urgent, false);
+  let until = new Date(from.getTime() + minutes * 60000);
+  if (!urgent && isQuiet(until)) until = new Date(quietEnd(until).getTime() + 30 * 60000);
+  const half = new Date(now.getTime() + Math.max(0, startsAt.getTime() - now.getTime()) / 2);
+  return until < half ? until : half;
+}
+
 /** Of er nog sms verstuurd mag worden deze maand. */
 export function smsAllowed(b: { enabled: boolean; limit: number; cost: number; spent: number }): boolean {
   return b.enabled && b.spent + b.cost <= b.limit + 1e-9;
