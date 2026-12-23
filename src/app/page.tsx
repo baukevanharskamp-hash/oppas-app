@@ -189,7 +189,7 @@ function Dashboard() {
       </Section>
       </div>
       </div>
-      <div className="mt-6 border-t-2 border-dashed border-ink/15 pt-2"><WelcomeInfo wide /></div>
+      <div className="mt-6 border-t-2 border-dashed border-ink/15 pt-2"><WelcomeInfo wide role={watcher ? "meekijker" : isSitter ? "oppas" : "ouder"} /></div>
     </Page>
   );
 }
