@@ -12,7 +12,7 @@ import { Gate } from "@/components/Gate";
 import { Avatar, Modal, ModeSwitch, Page, SaveButton, Section } from "@/components/ui";
 import { enablePush, pushSupport } from "@/components/Push";
 import { DEMO } from "@/lib/config";
-import { Baby, Download, LogOut, Trash2, UserPlus } from "lucide-react";
+import { Baby, Download, LogOut, PauseCircle, PlayCircle, Trash2, UserPlus } from "lucide-react";
 import { TAGS, type Channel, type Me } from "@/lib/types";
 
 const CHANNEL_LABEL: Record<Channel, string> = { push: "Pushbericht", email: "E-mail", sms: "Sms" };
@@ -34,6 +34,7 @@ function Content() {
       {asSitter && <SitterProfile me={me} />}
       {asSitter && <Section title="Betalen" id="betalen"><PaymentSettings me={me} /></Section>}
       <Notifications me={me} />
+      <Away me={me} />
       {me.age < 18 && me.guardians.length > 0 && (
         <Section title="Gekoppelde ouder">
           {me.guardians.map((g) => <div key={g.guardian_id} className="card text-sm"><strong>{g.first_name}</strong> {g.approved ? "heeft je account goedgekeurd" : "moet je account nog goedkeuren"}. Je ouder krijgt een kopie van elke uitnodiging en bevestiging, en kan afspraken annuleren.</div>)}
@@ -163,6 +164,36 @@ function Notifications({ me }: { me: Me }) {
         {!me.email && order.includes("email") && <p className="text-sm text-red-700">Vul je e-mailadres in om e-mail te kunnen krijgen.</p>}
         {!me.phone && order.includes("sms") && <p className="text-sm text-red-700">Vul je telefoonnummer in om sms te kunnen krijgen.</p>}
         <Link className="block text-center text-sm underline" href="/meldingen">Bekijk je recente meldingen</Link>
+      </div>
+    </Section>
+  );
+}
+
+function awayLabel(until: string) {
+  return new Date(until).toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long" });
+}
+
+function Away({ me }: { me: Me }) {
+  const { backend, act } = useApp();
+  const set = (p: string, ok: string) => act(() => backend.call("set_away", { p_period: p }), ok);
+  return (
+    <Section title="Even op pauze" id="pauze">
+      <div className="card space-y-3 text-sm">
+        {me.away_until ? (
+          <>
+            <p className="flex items-start gap-2"><PauseCircle size={18} className="mt-0.5 shrink-0" aria-hidden />
+              <span>Je account staat op pauze tot <strong>{awayLabel(me.away_until)}</strong>. Daarna doe je vanzelf weer mee.</span></p>
+            <button className="btn-ink w-full" onClick={() => set("", "Je doet weer mee.")}><PlayCircle size={18} aria-hidden /> Nu weer meedoen</button>
+          </>
+        ) : (
+          <>
+            <p className="text-ink-soft">Op vakantie of even geen tijd? Zet je account op pauze. Je krijgt dan geen nieuwe oppasverzoeken en staat niet in de lijst met oppassers. Afspraken die al vaststaan blijven gewoon staan. Na de pauze doe je vanzelf weer mee.</p>
+            <div className="grid grid-cols-2 gap-2">
+              <button className="btn-ghost" onClick={() => set("week", "Je account staat een week op pauze.")}><PauseCircle size={18} aria-hidden /> Een week</button>
+              <button className="btn-ghost" onClick={() => set("maand", "Je account staat een maand op pauze.")}><PauseCircle size={18} aria-hidden /> Een maand</button>
+            </div>
+          </>
+        )}
       </div>
     </Section>
   );

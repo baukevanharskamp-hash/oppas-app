@@ -3,6 +3,8 @@ export type Channel = "push" | "email" | "sms";
 export interface Me {
   id: string; first_name: string; street_id: string; street: string; household_id: string;
   is_parent: boolean; is_sitter: boolean; is_admin: boolean; status: "pending" | "active" | "paused";
+  /** Zelf op pauze tot dit moment (null = niet op pauze). */
+  away_until?: string | null;
   photo_url: string | null; contact_channels: Channel[];
   last_name: string; phone: string; email: string; house_number: string; postcode?: string; birthdate: string; age: number;
   iban: string; pay_link: string;

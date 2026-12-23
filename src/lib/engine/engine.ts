@@ -47,6 +47,8 @@ interface NotifyOpts {
   delayMinutes?: number;
   /** Interne vlag: dit is zelf al een kopie. */
   isCopy?: boolean;
+  /** Ook altijd per mail (naast het gewone kanaal), als de ontvanger een mailadres heeft. */
+  alsoEmail?: boolean;
 }
 
 interface DueRow {
@@ -89,6 +91,8 @@ export class Engine {
       if (!plan.length) {
         rows.push({ ...base, channel: "inapp", status: "verzonden", reason: "geen kanaal beschikbaar, alleen in de app",
           dedupe_key: `${o.dedupe}:${r.id}:inapp` });
+        if (o.alsoEmail && avail.email && r.email) rows.push({ ...base, channel: "email", reason: "",
+          dedupe_key: `${o.dedupe}:${r.id}:email` });
         continue;
       }
       for (const p of plan) {
@@ -96,6 +100,10 @@ export class Engine {
           reason: p.at.getTime() > now.getTime() + 1000
             ? (p.step > 0 ? "spoedregel: volgend kanaal als er geen reactie komt" : o.delayMinutes ? "wordt iets later verstuurd" : "stille uren, wordt later verstuurd") : "",
           dedupe_key: `${o.dedupe}:${r.id}:${p.channel}` });
+      }
+      if (o.alsoEmail && avail.email && r.email && !plan.some((p) => p.channel === "email")) {
+        rows.push({ ...base, channel: "email", scheduled_for: plan[0].at.toISOString(), escalation_step: 0, reason: "",
+          dedupe_key: `${o.dedupe}:${r.id}:email` });
       }
     }
     if (rows.length) await this.svc("svc_insert_notifications", { p_rows: rows });
@@ -373,6 +381,12 @@ export class Engine {
         await this.notify([p.guardian_id], msg.goedkeuringNodig(kids.get(p.minor_id)?.first_name ?? "Je kind"), {
           dedupe: `goedkeuring:${p.minor_id}`,
         }, now);
+        return;
+      }
+      case "member_joined": {
+        const b = await this.budget();
+        const admins = b.admins.filter((id) => id !== p.user_id);
+        if (admins.length) await this.notify(admins, msg.nieuweAanmelding(p), { dedupe: `aanmelding:${p.user_id}`, alsoEmail: true }, now);
         return;
       }
       case "report_created": {

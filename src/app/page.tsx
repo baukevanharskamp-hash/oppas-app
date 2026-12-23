@@ -2,7 +2,7 @@
 import { FeeCards } from "@/components/Fees";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Eye, Bell, CalendarHeart, ChevronRight, Clock3, Inbox, Plus, Settings2, Smartphone, Sparkles, UserCheck, Users, Zap } from "lucide-react";
+import { Eye, Bell, CalendarHeart, ChevronRight, Clock3, Inbox, PauseCircle, Plus, Settings2, Smartphone, Sparkles, UserCheck, Users, Zap } from "lucide-react";
 import { useApp, useRpc } from "@/components/AppProvider";
 import { Gate } from "@/components/Gate";
 import { Avatar, Empty, IconButton, Page, Section, StatusBadge } from "@/components/ui";
@@ -59,6 +59,13 @@ function Dashboard() {
         <Link href="/profiel" aria-label="Profiel" className="pressable"><Avatar name={me.first_name} url={me.photo_url} size={44} /></Link>
       </div>}>
 
+      {me.away_until && (
+        <Link href="/profiel#pauze" className="card pressable mb-5 flex items-center gap-3 text-sm">
+          <PauseCircle size={22} className="shrink-0" aria-hidden />
+          <span className="flex-1">Je account staat op pauze tot <strong>{new Date(me.away_until).toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long" })}</strong>. Je krijgt geen nieuwe oppasverzoeken.</span>
+          <ChevronRight size={18} aria-hidden />
+        </Link>
+      )}
       <div className="space-y-5 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
       <div className="space-y-5 lg:space-y-3">
       {/* Op de computer staan twee kolommen naast elkaar: geef de linker dezelfde kop, dan lijnen ze uit. */}

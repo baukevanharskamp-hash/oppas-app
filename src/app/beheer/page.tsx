@@ -12,7 +12,7 @@ interface Overview {
   streets: { id: string; name: string; active: boolean; outside?: boolean }[];
   postcodes: string[];
   invites: { id: string; token: string; label: string; for_minor: boolean; created_at: string; expires_at: string; used_at: string | null; used_by_name: string | null }[];
-  members: { id: string; first_name: string; street: string; is_parent: boolean; is_sitter: boolean; is_admin: boolean; status: string; age: number; household: string; guardian_approved: boolean | null }[];
+  members: { id: string; first_name: string; street: string; is_parent: boolean; is_sitter: boolean; is_admin: boolean; status: string; age: number; household: string; guardian_approved: boolean | null; away_until?: string | null }[];
   reports: { id: string; reason: string; created_at: string; handled_at: string | null; reporter: string | null; target: string | null; target_id: string | null }[];
   feedback: { sitter: string; parent: string; would_ask_again: boolean; comment: string; created_at: string }[];
   notifications: { last_7_days: Record<string, number>; recent: { created_at: string; channel: string; status: string; kind: string; reason: string; first_name: string }[] };
@@ -94,13 +94,14 @@ function Invites({ d }: { d: Overview }) {
 function Members({ d }: { d: Overview }) {
   const { backend, act, me } = useApp();
   return (
-    <Section title={`Leden (${d.members.length})`}>
+    <Section title={`Leden (${d.members.length})`} id="leden">
       <p className="px-1 text-xs text-ink-soft">Als beheerder zie je geen telefoonnummers, e-mail of huisnummers. Tieners onder de 16 worden goedgekeurd door hun eigen ouder.</p>
       {d.members.map((m) => (
         <div key={m.id} className="card flex items-center justify-between gap-2 text-sm">
           <span><strong>{m.first_name}</strong> ({m.age}) · {m.street}
             <span className="block text-ink-soft">{[m.is_admin && "beheerder", m.is_parent && "ouder", m.is_sitter && "oppas"].filter(Boolean).join(", ")} · {m.household}
-              {m.status === "pending" ? " · wacht op goedkeuring ouder" : m.status === "paused" ? " · gepauzeerd" : ""}</span></span>
+              {m.status === "pending" ? " · wacht op goedkeuring ouder" : m.status === "paused" ? " · gepauzeerd" : ""}
+              {m.away_until ? ` · zelf op pauze tot ${new Date(m.away_until).toLocaleDateString("nl-NL", { day: "numeric", month: "long" })}` : ""}</span></span>
           {m.id !== me?.id && (m.status === "paused"
             ? <button className="btn-ghost min-h-10 px-3 text-sm" onClick={() => act(() => backend.call("admin_set_status", { p_user: m.id, p_status: "active" }), "Weer actief.")}>Activeren</button>
             : <button className="btn-danger min-h-10 px-3 text-sm" onClick={() => act(() => backend.call("admin_set_status", { p_user: m.id, p_status: "paused" }), `${m.first_name} is gepauzeerd.`)}>Pauzeren</button>)}

@@ -157,6 +157,18 @@ export const msg = {
     body: `${by} vindt dat de uren niet kloppen${note ? `: "${note}"` : ""}. Pas ze aan of overleg even.`,
     url: `/afspraken?tab=geweest`,
   }),
+  nieuweAanmelding: (p: { first_name?: string; street?: string; age?: number; is_parent?: boolean; is_sitter?: boolean; status?: string; invited?: boolean }): Message => {
+    const rol = p.is_parent && p.is_sitter ? "zoekt oppas en past op" : p.is_parent ? "zoekt oppas" : p.is_sitter ? "wil oppassen" : "kijkt mee met een kind";
+    const wie = [p.age != null ? `${p.age} jaar` : "", p.street ?? ""].filter(Boolean).join(", ");
+    return {
+      kind: "nieuwe_aanmelding",
+      title: `Nieuwe aanmelding: ${p.first_name ?? "iemand"}`,
+      body: `${p.first_name ?? "Iemand"}${wie ? ` (${wie})` : ""} heeft een account aangemaakt en ${rol}.`
+        + (p.status === "pending" ? " Wacht nog op goedkeuring van een ouder." : "")
+        + (p.invited ? " Kwam binnen via een uitnodiging." : ""),
+      url: `/beheer#leden`,
+    };
+  },
   meldingBeheer: (): Message => ({
     kind: "melding_beheer",
     title: "Nieuwe melding voor de beheerder",

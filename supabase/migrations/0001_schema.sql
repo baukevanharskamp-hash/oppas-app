@@ -73,6 +73,8 @@ create table public.profiles (
   photo_url text,
   contact_channels text[] not null default array['push', 'email', 'sms'],
   donation_asked_at timestamptz,
+  -- Zelf op pauze (week of maand): tot dit moment geen oppasverzoeken en niet in de oppaslijst. Daarna vanzelf weer aan.
+  away_until timestamptz,
   created_at timestamptz not null default now()
 );
 
@@ -697,7 +699,24 @@ begin
     insert into guardian_links(minor_id, guardian_id, approved_at) values (v_uid, v.guardian_id, now());
   end if;
   if v.id is not null then update invites set used_at = now(), used_by = v_uid where id = v.id; end if;
+  -- De beheerder hoort het van elke nieuwe aanmelding (melding in de app en een mail).
+  perform emit('member_joined', jsonb_build_object('user_id', v_uid, 'first_name', trim(p_first_name),
+    'street', (select name from streets where id = p_street_id), 'age', v_age,
+    'is_parent', p_is_parent, 'is_sitter', p_is_sitter, 'status', v_status, 'invited', v.id is not null));
   return jsonb_build_object('id', v_uid, 'status', v_status);
+end $$;
+
+-- Account tijdelijk op pauze: 'week', 'maand', of '' om meteen weer aan te gaan. Er hoeft niets terug te worden gezet:
+-- na away_until telt het account vanzelf weer mee.
+create or replace function public.set_away(p_period text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_uid uuid := require_member(); v_until timestamptz;
+begin
+  v_until := case p_period when 'week' then now() + interval '7 days' when 'maand' then now() + interval '1 month'
+    when '' then null else null end;
+  if p_period not in ('week', 'maand', '') then raise exception 'Kies een week of een maand.'; end if;
+  update profiles set away_until = v_until where id = v_uid;
+  return jsonb_build_object('away_until', v_until);
 end $$;
 
 -- Een lid maakt een uitnodiging voor iemand uit het eigen huishouden (partner of tiener).
@@ -727,6 +746,7 @@ begin
       'id', p.id, 'first_name', p.first_name, 'street_id', p.street_id, 'street', s.name,
       'household_id', p.household_id,
       'is_parent', p.is_parent, 'is_sitter', p.is_sitter, 'is_admin', p.is_admin, 'status', p.status,
+      'away_until', case when p.away_until > now() then p.away_until end,
       'photo_url', p.photo_url, 'contact_channels', to_jsonb(p.contact_channels),
       'last_name', up.last_name, 'phone', up.phone, 'email', up.email, 'iban', up.iban, 'pay_link', up.pay_link,
       'house_number', ua.house_number, 'postcode', ua.postcode, 'birthdate', ub.birthdate,
@@ -1052,6 +1072,7 @@ create or replace function public.list_sitters() returns jsonb
 language sql stable security invoker set search_path = public as $$
   select coalesce(jsonb_agg(public_sitter(p.id) order by p.first_name), '[]')
   from profiles p where p.is_sitter and p.status = 'active' and p.id <> auth.uid()
+    and not coalesce(p.away_until > now(), false)
 $$;
 
 -- Alles wat de ouder over één verzoek moet zien, of wat de oppas mag zien.
@@ -1727,6 +1748,7 @@ begin
     'members', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'first_name', p.first_name,
         'street', s.name, 'is_parent', p.is_parent, 'is_sitter', p.is_sitter, 'is_admin', p.is_admin,
         'status', p.status, 'age', member_age(p.id), 'household', h.label,
+        'away_until', case when p.away_until > now() then p.away_until end,
         'guardian_approved', (select bool_or(approved_at is not null) from guardian_links where minor_id = p.id))
         order by p.status <> 'pending', p.first_name)
         from profiles p join streets s on s.id = p.street_id join households h on h.id = p.household_id), '[]'),
@@ -1907,7 +1929,8 @@ language sql stable security definer set search_path = public as $$
       from profiles p
       join user_birthdate ub on ub.user_id = p.id
       left join sitter_profiles sp on sp.user_id = p.id
-      where p.is_sitter and p.status = 'active' and p.household_id <> r.household_id),
+      where p.is_sitter and p.status = 'active' and p.household_id <> r.household_id
+        and not coalesce(p.away_until > now(), false)),
     'matched', (select coalesce(jsonb_agg(sitter_id), '[]') from request_matches where request_id = r.id),
     'priority_minutes', (select admin_priority_minutes from app_settings),
     -- Oppassers die nog niet reageerden op een open, overlappend verzoek van de beheerder.
@@ -2073,7 +2096,7 @@ grant execute on function public.check_invite(text) to anon, authenticated;
 grant execute on function
   public.accept_invite(text, text, text, date, text, text, uuid, text, boolean, boolean, text, text),
   public.create_household_invite(text, boolean),
-  public.get_me(), public.list_streets(), public.update_profile(text, text, text, text, uuid, text, boolean, boolean, text, text, text), public.check_postcode(text), public.set_photo(text),
+  public.get_me(), public.list_streets(), public.update_profile(text, text, text, text, uuid, text, boolean, boolean, text, text, text), public.check_postcode(text), public.set_photo(text), public.set_away(text),
   public.save_sitter_profile(text[], text, numeric), public.set_contact_channels(text[]),
   public.save_push_subscription(text, text, text), public.delete_push_subscription(text),
   public.get_availability(uuid), public.set_availability(text, jsonb),

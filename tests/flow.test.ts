@@ -336,6 +336,47 @@ describe("onboarding en account", () => {
     expect(me2.children.map((c: Row) => c.first_name)).toEqual(["Tim"]);
   });
 
+  test("de beheerder krijgt een melding en een mail bij elke nieuwe aanmelding", async () => {
+    const open = await ctx.as<Row>(null, "check_invite", { p_token: "" });
+    const u = "00000000-0000-4000-8000-0000000000c7";
+    await ctx.db.query("insert into auth.users(id) values ($1)", [u]);
+    await ctx.as(u, "accept_invite", { p_token: "", p_first_name: "Benny", p_last_name: "Buur", p_birthdate: "1990-01-01",
+      p_phone: "", p_email: "benny@example.com", p_street_id: open.streets.find((s: Row) => s.outside).id, p_house_number: "",
+      p_is_parent: false, p_is_sitter: true });
+    await ctx.engine.processEvents(zonedToUtc(todayLocal(), "12:00"));
+    const rows = (await log(ID.marieke)).filter((n) => n.kind === "nieuwe_aanmelding");
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.some((n) => n.channel === "email")).toBe(true);
+    expect(rows[0].title).toContain("Benny");
+    expect(rows[0].body).toContain("wil oppassen");
+    // Alleen de beheerder, niet de nieuwe zelf of andere leden.
+    expect((await log()).filter((n) => n.kind === "nieuwe_aanmelding").every((n) => n.user_id === ID.marieke)).toBe(true);
+  });
+
+  test("account op pauze: geen verzoeken en niet in de lijst, daarna vanzelf weer mee", async () => {
+    const until = await ctx.as<Row>(ID.ruben, "set_away", { p_period: "week" });
+    expect(new Date(until.away_until).getTime()).toBeGreaterThan(Date.now() + 6 * 86400000);
+    expect((await ctx.as<Row>(ID.ruben, "get_me")).away_until).toBeTruthy();
+    expect((await ctx.as<Row[]>(ID.joost, "list_sitters")).map((s) => s.id)).not.toContain(ID.ruben);
+    const id = await newRequest(ID.joost, { p_budget: 9.5 });
+    await ctx.engine.processEvents(zonedToUtc(todayLocal(), "12:00"));
+    const m1 = await asUser<Row>(ctx.db, ID.joost, "select sitter_id from request_matches where request_id = $1", [id]);
+    expect(m1.map((m) => m.sitter_id)).not.toContain(ID.ruben);
+    await expect(ctx.as(ID.ruben, "set_away", { p_period: "jaar" })).rejects.toThrow();
+    // Pauze voorbij (tijd verstreken): telt vanzelf weer mee, zonder dat iemand iets terugzet.
+    await ctx.db.query("update profiles set away_until = now() - interval '1 minute' where id = $1", [ID.ruben]);
+    expect((await ctx.as<Row>(ID.ruben, "get_me")).away_until).toBeNull();
+    expect((await ctx.as<Row[]>(ID.joost, "list_sitters")).map((s) => s.id)).toContain(ID.ruben);
+    const id2 = await newRequest(ID.joost, { p_budget: 9.5, p_start_date: addDays(todayLocal(), 6) });
+    await ctx.engine.processEvents(zonedToUtc(todayLocal(), "12:00"));
+    const m2 = await asUser<Row>(ctx.db, ID.joost, "select sitter_id from request_matches where request_id = $1", [id2]);
+    expect(m2.map((m) => m.sitter_id)).toContain(ID.ruben);
+    // Meteen weer meedoen kan ook.
+    await ctx.as(ID.ruben, "set_away", { p_period: "maand" });
+    await ctx.as(ID.ruben, "set_away", { p_period: "" });
+    expect((await ctx.as<Row>(ID.ruben, "get_me")).away_until).toBeNull();
+  });
+
   test("gegevens exporteren en account verwijderen", async () => {
     const exp = await ctx.as<Row>(ID.noor, "export_my_data");
     expect(exp.profiel.first_name).toBe("Noor");
