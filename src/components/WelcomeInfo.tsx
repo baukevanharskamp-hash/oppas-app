@@ -22,12 +22,12 @@ type Item = { icon: ReactNode; title: string; text: string };
 
 const STEPS: Record<Role, Step[]> = {
   ouder: [
-    { tone: "coral", icon: <Plus size={24} strokeWidth={2.6} />, title: "Vraag een oppas", text: "Kies de dag en de tijd. De app stuurt je vraag alleen naar oppassers die dan kunnen." },
+    { tone: "coral", icon: <Plus size={24} strokeWidth={2.6} />, title: "Vraag een oppas", text: "Kies de dag en de tijd. De app stuurt je vraag alleen naar oppassers die dan kunnen. Heb je al een vaste oppas, dan kan die eerst." },
     { tone: "sun", icon: <Hand size={22} strokeWidth={2.4} />, title: "Een oppas reageert", text: "Buren tikken op Ik kan. Jij ziet wie het zijn en kiest zelf." },
     { tone: "mint", icon: <CalendarCheck size={22} strokeWidth={2.4} />, title: "De afspraak staat", text: "De oppas bevestigt. Na de bijdrage van €1 zien jullie elkaars nummer en adres en kunnen jullie chatten." },
   ],
   oppas: [
-    { tone: "violet", icon: <Clock3 size={22} strokeWidth={2.4} />, title: "Zet je rooster", text: "Geef aan wanneer je kunt. Je krijgt alleen vragen die daarbij passen, en 's nachts geen berichten." },
+    { tone: "violet", icon: <Clock3 size={22} strokeWidth={2.4} />, title: "Zet je rooster", text: "Geef aan wanneer je kunt. Je krijgt alleen vragen die daarbij passen, en 's nachts geen berichten. Een losse avond vrij geef je door op Start." },
     { tone: "sun", icon: <Hand size={22} strokeWidth={2.4} />, title: "Tik op Ik kan", text: "Past een vraag? Laat het weten. De ouder ziet wie er kan en kiest zelf." },
     { tone: "mint", icon: <CalendarCheck size={22} strokeWidth={2.4} />, title: "Bevestig en ga oppassen", text: "Ben je gekozen, bevestig dan. Je ziet het adres en het nummer zodra de ouder de afspraak heeft afgerond." },
   ],
@@ -60,22 +60,25 @@ const SAFE: Record<Role, Item[]> = {
 };
 
 const FAQ_DATA = {
-  kosten: { q: "Wat kost het?", a: "Aanmelden, oppas vragen en oppassen is gratis. Het oppasgeld spreek je zelf af met de oppas en dat betaal je ook zelf. Daar zit de app niet tussen." },
-  bijdrage: { q: "Waarom vraagt de app om €1?", a: "Na een bevestigde afspraak vraagt de app de ouder om een bijdrage van €1 via bunq.me. Dat gaat op vertrouwen en dekt alleen de kosten, zoals sms en de website. Er zit geen winst op." },
+  kosten: { q: "Wat kost het?", a: "Aanmelden, een oppas zoeken en oppassen kost niets. Staat er een afspraak, dan betaalt de ouder €1 per afspraak voor de app. Een spoedoproep kost apart; het bedrag zie je vooraf. Het oppasgeld spreek je zelf af met de oppas en dat betaal je ook zelf. Daar zit de app niet tussen." },
+  bijdrage: { q: "Waarom vraagt de app om €1?", a: "Ik heb deze app in mijn eigen tijd gemaakt. Met €1 per afspraak betaal je mee aan de kosten en aan het werk dat erin zit. Je betaalt na een bevestigde afspraak, via bunq.me." },
   gegevens: { q: "Wie ziet mijn gegevens?", a: "Andere buren zien je voornaam, je straat, je leeftijd en je foto of avatar. De foto van een tiener zie je pas na een afspraak. Je nummer, mail, achternaam en huisnummer ziet alleen degene met wie je een bevestigde afspraak hebt." },
   leeftijd: { q: "Vanaf welke leeftijd mag je oppassen?", a: "Vanaf 16 jaar meld je je zelf aan. Van 13 tot 16 jaar nodigt je ouder je uit en keurt je account goed. Onder de 16 adviseren we tot 22.00 uur; de oppas en de ouder kiezen zelf de eindtijd. Oppassers mogen ook buiten de wijk wonen." },
   pauze: { q: "Kan ik even niet meedoen?", a: "Ja. Zet je account onder Profiel een week of een maand op pauze. Daarna doe je vanzelf weer mee." },
-  verdienen: { q: "Hoeveel verdien ik?", a: "Je kiest zelf je uurtarief onder Profiel. Na afloop vul je de uren in, de ouder bevestigt en betaalt jou zelf. De app helpt met een betaalverzoek, maar het geld gaat nooit via de app." },
-  oppasbetalen: { q: "Moet ik als oppas iets betalen?", a: "Nee. Oppassen is gratis. Alleen de ouder krijgt na een bevestigde afspraak een verzoek om €1 voor de kosten van de app." },
+  verdienen: { q: "Hoeveel verdien ik?", a: "Je kiest zelf je uurtarief onder Profiel. Daar zie je ook wat gebruikelijk is voor jouw leeftijd. Na afloop vul je de uren in, de ouder bevestigt en betaalt jou zelf. De app helpt met een betaalverzoek, maar het geld gaat nooit via de app." },
+  oppasbetalen: { q: "Moet ik als oppas iets betalen?", a: "Nee. Oppassen is gratis. Alleen de ouder krijgt na een bevestigde afspraak een verzoek om €1 voor de app." },
   geenvragen: { q: "Ik krijg geen vragen, hoe kan dat?", a: "Je krijgt alleen vragen die passen bij je rooster, je leeftijd en je uurtarief. Zet meer tijden in je rooster of kijk of je tarief past bij wat ouders vragen." },
+  briefje: { q: "Wat is het oppasbriefje?", a: "Daarop zet je één keer de bedtijden, het eten en wie je oppas belt bij nood. Je oppas kan het lezen zodra de afspraak is afgerond, tot 12 uur na het oppassen. Verder ziet niemand het." },
+  briefjeoppas: { q: "Hoe weet ik wat de kinderen nodig hebben?", a: "Heeft de ouder een oppasbriefje gemaakt, dan lees je dat bij Afspraken zodra de afspraak is afgerond. Daarin staan bijvoorbeeld bedtijden en wie je belt bij nood." },
+  vrij: { q: "Ik heb onverwacht een avond vrij. Wat nu?", a: "Geef het moment door op Start. Ouders zien dan dat je kunt en kunnen je meteen vragen. Je beslist per vraag zelf." },
   kindgeld: { q: "Moet mijn kind iets betalen?", a: "Nee. Oppassen is gratis. Je kind spreekt zelf een uurtarief af en de ouder betaalt het rechtstreeks." },
   kindstop: { q: "Kan ik een afspraak van mijn kind afzeggen?", a: "Ja. Bij Meekijken kun je elke afspraak van je kind annuleren. De ouder krijgt meteen bericht." },
   kindleeftijd: { q: "Vanaf welke leeftijd mag mijn kind oppassen?", a: "Vanaf 13 jaar via jouw uitnodiging. Onder de 16 keur jij het account goed. We adviseren dan tot 22.00 uur, maar jullie kiezen zelf de eindtijd, ook per oppasdienst. Vanaf 16 mag je kind zich ook zelf aanmelden en kun jij via je uitnodiging meekijken." },
 };
 const FAQ: Record<Role | "alle", (keyof typeof FAQ_DATA)[]> = {
   alle: ["kosten", "bijdrage", "gegevens", "leeftijd", "pauze"],
-  ouder: ["kosten", "bijdrage", "gegevens", "pauze"],
-  oppas: ["verdienen", "oppasbetalen", "geenvragen", "gegevens", "pauze"],
+  ouder: ["kosten", "bijdrage", "briefje", "gegevens", "pauze"],
+  oppas: ["verdienen", "oppasbetalen", "vrij", "briefjeoppas", "geenvragen", "gegevens", "pauze"],
   meekijker: ["kindleeftijd", "kindstop", "kindgeld", "gegevens"],
 };
 
@@ -102,7 +105,7 @@ export function WelcomeInfo({ wide = false, role }: { wide?: boolean; role?: Rol
       <Block title="Waarom deze app?">
         <div className="relative rounded-[20px] border-2 border-ink bg-sun/25 p-4 text-[15px] shadow-card">
           <p>Ik heb deze app in mijn eigen tijd gebouwd, uit pure frustratie dat het altijd zo&apos;n gedoe is om een oppas te vinden. Terwijl er om de hoek vaak iemand woont die graag wil oppassen.</p>
-          <p className="mt-2">De app is alleen voor de Bouvy Wijk en heeft geen winstoogmerk. Er zijn geen advertenties en je gegevens worden niet verkocht.</p>
+          <p className="mt-2">De app is alleen voor de Bouvy Wijk. Met €1 per afspraak betaal je mee aan de kosten en aan het werk dat erin zit. Er zijn geen advertenties en je gegevens worden niet verkocht.</p>
           <p className="mt-3 font-display font-extrabold">Bauke, je buurtgenoot</p>
         </div>
       </Block>

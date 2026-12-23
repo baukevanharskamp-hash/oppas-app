@@ -1,12 +1,14 @@
 "use client";
-import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { TaskPicker } from "@/components/Tasks";
-import { useApp } from "@/components/AppProvider";
+import { RateAdvice } from "@/components/RateHelp";
+import { useApp, useRpc } from "@/components/AppProvider";
 import { Gate } from "@/components/Gate";
 import { Page } from "@/components/ui";
 import { addDays, formatDate, todayLocal, dayNumber, localParts, toMinutes } from "@/lib/domain/time";
+import type { Offer } from "@/lib/types";
 
 const SLOTS = [
   { label: "Na school", sub: "15:00–18:00", start: "15:00", end: "18:00" },
@@ -40,6 +42,19 @@ function Form() {
   const [urgentManual, setUrgentManual] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [tasks, setTasks] = useState<string[]>([]);
+  // Eerst de vaste oppassers, of de oppas die een vrij moment doorgaf en die je aantikte.
+  const regulars = useRpc<{ id: string; first_name: string }[]>(me?.is_parent ? "my_regulars" : null).data ?? [];
+  const offerId = useSearchParams().get("vrij");
+  const offers = useRpc<Offer[]>(offerId && me?.is_parent ? "open_offers" : null).data;
+  const offer = offers?.find((o) => o.id === offerId);
+  const filled = useRef(false);
+  const [firstManual, setFirstManual] = useState<boolean | null>(null);
+  const [wait, setWait] = useState("180");
+  useEffect(() => {
+    if (!offer || filled.current) return;
+    filled.current = true;
+    setDate(offer.date); setCustom(true); setSlot({ start: offer.start_time.slice(0, 5), end: offer.end_time.slice(0, 5) });
+  }, [offer]);
 
   if (!me?.is_parent) return <Page title="Oppas vragen" back="/"><p>Alleen ouders kunnen een oppas vragen. Zet de rol &quot;ouder&quot; aan in je profiel.</p></Page>;
 
@@ -50,6 +65,8 @@ function Form() {
     return startAbs - (dayNumber(now.date) * 1440 + now.minutes) < 24 * 60;
   })();
   const urgent = urgentManual ?? autoUrgent;
+  const firstNames = offer ? [offer.sitter!.first_name] : regulars.map((r) => r.first_name);
+  const first = firstNames.length > 0 && (firstManual ?? !urgent);
   const ready = date && slot && kids && slot.start !== slot.end;
 
   async function submit() {
@@ -61,13 +78,16 @@ function Form() {
       p_allow_over_budget: allowOver, p_children_count: kids,
       p_children_ages: ages.split(/[,\s]+/).map((x) => parseInt(x)).filter((x) => !isNaN(x) && x >= 0 && x < 18),
       p_min_age: Number(minAge) || 13, p_note: note, p_is_urgent: urgent, p_escalate_after: Number(escalate) || 60, p_tasks: tasks,
-    }), "Verzoek verstuurd naar passende oppassers.");
+      p_first_minutes: first ? Number(wait) : null, p_first_sitter: first && offer ? offer.sitter!.id : null,
+    }), "Verzoek verstuurd.");
     setBusy(false);
     if (id) router.push(`/verzoek/${id}`);
   }
 
   return (
     <Page title="Oppas vragen" back="/">
+      {offer && <p className="card bg-sun/20 text-sm"><strong>{offer.sitter!.first_name} heeft tijd</strong> op {formatDate(offer.date, { long: true })} van {offer.start_time.slice(0, 5)} tot {offer.end_time.slice(0, 5)}. Kies hieronder wat je nodig hebt.</p>}
+      {offerId && offers && !offer && <p className="card text-sm">Dit moment is niet meer vrij. Je kunt hieronder wel gewoon een oppas vragen.</p>}
       <Step n={1} title="Wanneer?" done={!!date}>
         <div className="flex flex-wrap gap-2">
           {days.map((d, i) => (
@@ -120,6 +140,20 @@ function Form() {
         <TaskPicker value={tasks} onChange={setTasks} />
       </Step>
 
+      {kids && <RateAdvice age={offer?.sitter?.age} kids={kids} tasks={tasks} budget={budget} onBudget={setBudget} />}
+
+      {firstNames.length > 0 && (
+        <section className="card space-y-3">
+          <label className="flex items-start gap-3"><input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-coral" checked={first} onChange={(e) => setFirstManual(e.target.checked)} />
+            <span><span className="block font-bold">{offer ? `Eerst ${firstNames[0]} vragen` : "Eerst mijn vaste oppassers vragen"}</span>
+              <span className="text-sm text-ink-soft">{offer ? "" : `${nameList(firstNames)} ${firstNames.length === 1 ? "was" : "waren"} al eens bij je. `}Kan {firstNames.length === 1 ? firstNames[0] : "niemand van hen"}{firstNames.length === 1 ? " niet" : ""} of blijft het stil, dan vraagt de app vanzelf de rest.</span></span></label>
+          {first && (
+            <div className="flex flex-wrap items-center gap-2 text-sm"><span className="font-semibold">Hoelang wachten?</span>
+              {[["60", "1 uur"], ["180", "3 uur"], ["1440", "1 dag"]].map(([v, l]) => <button key={v} type="button" className={wait === v ? "chip-on" : "chip"} onClick={() => setWait(v)}>{l}</button>)}</div>
+          )}
+        </section>
+      )}
+
       <button className="w-full text-left text-sm font-medium text-ink-soft underline" onClick={() => setMore(!more)}>
         {more ? "Minder opties" : "Meer opties: budget, leeftijd oppas, spoed, notitie"}
       </button>
@@ -152,6 +186,8 @@ function Form() {
     </Page>
   );
 }
+
+const nameList = (n: string[]) => n.length > 3 ? `${n.slice(0, 2).join(", ")} en ${n.length - 2} anderen` : n.length > 1 ? `${n.slice(0, -1).join(", ")} en ${n[n.length - 1]}` : n[0];
 
 function Step({ n, title, done, children }: { n: number; title: string; done: boolean; children: React.ReactNode }) {
   return (

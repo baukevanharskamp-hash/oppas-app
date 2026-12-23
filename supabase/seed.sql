@@ -170,3 +170,11 @@ update public.user_private set iban = 'NL91ABNA0417164300', pay_link = 'https://
 
 -- Demo: betalen wordt nagespeeld; voorbeeld-bunq.me voor donaties.
 update public.app_settings set bunq_me = 'voorbeeld';
+
+-- Vrije momenten die oppassers zelf doorgaven, en het oppasbriefje van Marieke.
+insert into public.sitter_offers (sitter_id, date, start_time, end_time) values
+  ('00000000-0000-4000-8000-000000000d06', current_date + 5, '19:00', '23:30'),
+  ('00000000-0000-4000-8000-000000000d03', current_date + 6, '18:00', '23:00');
+insert into public.sitter_notes (household_id, bedtime, food, house, emergency, doctor, other) values
+  ('00000000-0000-4000-8000-000000000b01', 'Tim (4) om 19:30, Saar (7) om 20:15. Eerst tanden poetsen, dan één boekje.', 'Fruit of een cracker mag. Geen snoep na het eten.',
+   'Wifi: staat op het briefje op de koelkast. De achterdeur klemt een beetje.', 'Bel eerst mij. Neem ik niet op, bel dan oma Els (nummer op de koelkast).', 'Huisartsenpost: nummer op de koelkast. Bij levensgevaar 112.', 'De kat mag niet naar boven.');

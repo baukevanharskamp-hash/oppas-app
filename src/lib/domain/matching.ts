@@ -18,6 +18,8 @@ export interface Candidate {
   rules: Rule[];
   exceptions: DateRange[];
   bookings: BookedSlot[];
+  /** Vrije momenten die de oppas zelf doorgaf ("zaterdag kan ik"); gaan voor het weekrooster. */
+  offers?: BookedSlot[];
 }
 
 export interface MatchRequest {
@@ -129,7 +131,9 @@ export function evaluateOccurrence(c: Candidate, req: MatchRequest, occ: Occurre
   if (c.household_id === req.household_id) reasons.push("eigen huishouden");
 
   // 1. Het hele tijdvak valt binnen de beschikbaarheid.
-  if (!opts.anyTime) {
+  //    Een zelf doorgegeven vrij moment dat het hele tijdvak dekt, gaat voor het weekrooster.
+  const offered = (c.offers ?? []).some((o) => { const [s, e] = slot(o.date, o.start_time, o.end_time); return s <= want[0] && e >= want[1]; });
+  if (!opts.anyTime && !offered) {
     const avail = merge(ruleIntervals(c.rules, "beschikbaar", occ.date));
     if (!avail.some(([s, e]) => s <= want[0] && e >= want[1])) reasons.push("niet beschikbaar op dit tijdstip");
 

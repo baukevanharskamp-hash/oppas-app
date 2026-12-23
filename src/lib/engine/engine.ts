@@ -4,10 +4,10 @@
 import { matchRequest, type Candidate, type MatchRequest, type Occurrence } from "../domain/matching";
 import { msg, SETTINGS_PATH, type Message } from "../domain/messages";
 import {
-  planDeliveries, smsAllowed, usableChannels, isQuiet,
+  holdUntil, planDeliveries, smsAllowed, usableChannels, isQuiet,
   type Channel, type RecipientInfo,
 } from "../domain/notify";
-import { dayNumber, todayLocal } from "../domain/time";
+import { dayNumber, slotInstants, todayLocal } from "../domain/time";
 
 export type Svc = <T = unknown>(fn: string, args?: Record<string, unknown>) => Promise<T>;
 
@@ -187,6 +187,10 @@ export class Engine {
         catch (err) { console.error("event mislukt", e.type, err); }
       }
     }
+    // Lagen verzoeken alleen bij de vaste oppassers en kan daar niemand (of is de wachttijd om)? Dan nu naar de rest.
+    for (const id of await this.svc<string[]>("svc_release_requests", { p_now: now.toISOString() })) {
+      await this.matchAndNotify(id, now, "rest");
+    }
   }
 
   /** Periodiek werk: outbox, herinneringen, feedbackvragen en spoedmeldingen. */
@@ -209,6 +213,7 @@ export class Engine {
   }
 
   /** Matching draaien en de passende oppassers een seintje geven.
+   *  Kiest de ouder voor "eerst mijn vaste oppassers", dan gaat het verzoek eerst alleen naar hen; "rest" is de ronde daarna.
    *  Spoedoproep (anyTime): ook buiten het rooster, alleen wie nog geen bericht had, één keer, zonder spoedregel. */
   private async matchAndNotify(requestId: string, now: Date, kind: string, anyTime = false) {
     const ctx = await this.svc<Json>("svc_matching_context", { p_request: requestId });
@@ -222,7 +227,17 @@ export class Engine {
     const occ: Occurrence[] = (ctx.occurrences ?? []).map((o: Json) => ({ id: o.id, date: o.date }));
     const cands: Candidate[] = (ctx.candidates ?? []).map((c: Json) => ({ ...c, hourly_rate: Number(c.hourly_rate) }));
     const already = new Set<string>(ctx.matched ?? []);
-    const matches = matchRequest(req, occ, cands, { anyTime }).filter((m) => !anyTime || !already.has(m.sitter_id));
+    const onlyNew = anyTime || kind === "rest";
+    let matches = matchRequest(req, occ, cands, { anyTime }).filter((m) => !onlyNew || !already.has(m.sitter_id));
+    if (!onlyNew && r.regulars_minutes) {
+      // Zonder passende vaste oppas, of als de automatische ronde niet draait, wachten we niet: dan meteen naar iedereen.
+      const first = new Set<string>(ctx.first_sitters ?? []);
+      const mine = matches.filter((m) => first.has(m.sitter_id));
+      const hold = mine.length > 0 && !!ctx.cron_ok;
+      const until = hold ? holdUntil(now, r.regulars_minutes, slotInstants(occ[0].date, r.start_time, r.end_time).start, r.is_urgent) : null;
+      await this.svc("svc_hold_request", { p_request: r.id, p_until: until?.toISOString() ?? null });
+      if (hold) matches = mine;
+    }
     await this.svc("svc_save_matches", { p_request: r.id, p_matches: matches });
     const parent = (await this.recipients([r.parent_id])).get(r.parent_id);
     const rr = { ...r, parent_first_name: parent?.first_name };
@@ -234,7 +249,7 @@ export class Engine {
     const held = new Set<string>(ctx.held_sitters ?? []);
     const hold = Number(ctx.priority_minutes ?? 0);
     for (const m of matches) {
-      const message = kind === "nieuw" ? msg.nieuwVerzoek(rr, m.fit_occurrence_ids.length, m.total_count)
+      const message = kind === "nieuw" || kind === "rest" ? msg.nieuwVerzoek(rr, m.fit_occurrence_ids.length, m.total_count)
         : msg.verzoekGewijzigd(rr, m.fit_occurrence_ids.length, m.total_count);
       await this.notify([m.sitter_id], message, {
         urgent: r.is_urgent, escalateAfterMinutes: r.escalate_after_minutes, requestId: r.id,
@@ -264,7 +279,24 @@ export class Engine {
         await this.notify(ids, msg.verzoekAangepast(r), { requestId: r.id, dedupe: `aangepast:${r.id}:${p.at}` }, now);
         return;
       }
+      case "request_open_all": {
+        await this.matchAndNotify(p.request_id, now, "rest");
+        return;
+      }
+      case "offer_added": {
+        const sitter = (await this.recipients([p.sitter_id])).get(p.sitter_id);
+        if (sitter?.guardian_ids.length) await this.notify(sitter.guardian_ids, msg.vrijMoment(sitter.first_name, p.date, p.start_time, p.end_time), {
+          dedupe: `vrij_moment:${p.sitter_id}:${p.date}`, isCopy: true,
+        }, now);
+        return;
+      }
       case "request_boost": {
+        // Lag het verzoek nog alleen bij de vaste oppassers, dan gaat het nu eerst gewoon naar iedereen die past.
+        const ctx = await this.svc<Json>("svc_booking_context", { p_request: p.request_id, p_booking: null });
+        if (ctx.request?.regulars_until) {
+          await this.svc("svc_hold_request", { p_request: p.request_id, p_until: null });
+          await this.matchAndNotify(p.request_id, now, "rest");
+        }
         await this.matchAndNotify(p.request_id, now, "spoedoproep", true);
         return;
       }

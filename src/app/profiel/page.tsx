@@ -5,6 +5,7 @@ import { AddressFields, emptyAddress, type AddressValue } from "@/components/Add
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ChildCard } from "@/components/Guardian";
+import { RateCalculator, RateHelp } from "@/components/RateHelp";
 import { PaymentSettings } from "@/components/Hours";
 import { TourButton } from "@/components/Tour";
 import { WhatsNew } from "@/components/WhatsNew";
@@ -110,7 +111,9 @@ function SitterProfile({ me }: { me: Me }) {
   const s = me.sitter ?? { experience_tags: [], experience_text: "", hourly_rate: 0 };
   const [tags, setTags] = useState<string[]>(s.experience_tags);
   const [text, setText] = useState(s.experience_text);
-  const [rate, setRate] = useState(String(s.hourly_rate || ""));
+  const [rate, setRate] = useState(String(s.hourly_rate || "").replace(".", ","));
+  const repeats = useRpc<number>("my_repeat_count").data ?? 0;
+  const [showRepeat, setShowRepeat] = useState(s.show_repeat !== false);
   return (
     <Section title="Als oppas">
       <div className="card space-y-3">
@@ -120,8 +123,15 @@ function SitterProfile({ me }: { me: Me }) {
           ))}</div></div>
         <label className="block"><span className="label">Over jou</span><textarea className="input min-h-24 py-2" value={text} onChange={(e) => setText(e.target.value)} placeholder="Ervaring, wat je leuk vindt, cursussen…" /></label>
         <label className="block"><span className="label">Uurtarief (€)</span><input className="input" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} /></label>
+        <RateHelp age={me.age} rate={Number(rate.replace(",", ".")) || 0} onPick={setRate} />
+        <RateCalculator age={me.age} />
+        <label className="flex items-start gap-3 text-sm"><input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-coral" checked={showRepeat} onChange={(e) => setShowRepeat(e.target.checked)} />
+          <span>Laat zien hoeveel gezinnen mij vaker vroegen. <span className="text-ink-soft">Zonder namen, en pas vanaf drie gezinnen. {repeats === 0 ? "Nu nog geen." : `Nu ${repeats} ${repeats === 1 ? "gezin" : "gezinnen"}.`}</span></span></label>
         <p className="text-xs text-ink-soft">Anderen zien: voornaam, leeftijd, straat, ervaring en tarief{me.age < 18 ? ". Geen achternaam." : "."}</p>
-        <SaveButton onSave={() => backend.call("save_sitter_profile", { p_tags: tags, p_text: text, p_rate: Number(rate.replace(",", ".")) || 0 })} />
+        <SaveButton onSave={async () => {
+          await backend.call("save_sitter_profile", { p_tags: tags, p_text: text, p_rate: Number(rate.replace(",", ".")) || 0 });
+          await backend.call("set_show_repeat", { p_show: showRepeat });
+        }} />
       </div>
     </Section>
   );

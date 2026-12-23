@@ -8,10 +8,11 @@ import { Avatar, Empty, Page, ReportButton, SaveButton, Section, Spinner, Status
 import { SitterSummary } from "@/components/SitterCard";
 import { GuardianDecline, watchStatus, type Watch } from "@/components/Guardian";
 import { ChevronLeft, ChevronRight, Eye, Megaphone, Pencil } from "lucide-react";
+import { RateAdvice } from "@/components/RateHelp";
 import { ShiftEnd, clock, useShiftEnds } from "@/components/ShiftEnd";
 import { TaskList, TaskPicker } from "@/components/Tasks";
 import { bunqLink } from "@/components/Fees";
-import { formatDate, formatSlot, todayLocal } from "@/lib/domain/time";
+import { formatDate, formatSlot, fromMinutes, localParts, relativeDay, todayLocal } from "@/lib/domain/time";
 import type { Occurrence, PublicSitter, RequestRow } from "@/lib/types";
 
 interface Resp { sitter: PublicSitter; answer: string; occurrence_id: string | null; fit_occurrence_ids: string[]; total_count: number; over_budget: boolean }
@@ -21,6 +22,8 @@ interface Detail {
   my_match: { fit_occurrence_ids: string[]; total_count: number; over_budget: boolean } | null;
   my_responses: { answer: string; occurrence_id: string | null }[]; my_bookings: BookingLite[];
   responses: Resp[] | null; matched_count: number | null; bookings: BookingLite[] | null;
+  /** Voornamen van wie eerst gevraagd is, zolang de rest nog wacht. */
+  first_asked?: string[] | null;
   watching?: Watch[];
   boost?: { created_at: string; reached: number | null } | null;
 }
@@ -60,7 +63,7 @@ function Summary({ d }: { d: Detail }) {
         {` · oppas ${r.min_sitter_age}+`}
       </p>
       {r.is_urgent && <span className="badge bg-coral text-white">Spoed</span>}
-      {!!r.tasks?.length && <div className="pt-2"><p className="mb-1 text-sm font-semibold">De oppas helpt met</p><TaskList tasks={r.tasks} /></div>}
+      {!!r.tasks?.length && <div className="pt-2"><p className="mb-1 text-sm font-semibold">Wat de oppas kan verwachten</p><TaskList tasks={r.tasks} /></div>}
       {r.note && <p className="mt-2 rounded-2xl bg-surface p-3 text-sm">“{r.note}”</p>}
     </div>
   );
@@ -95,7 +98,14 @@ function OwnerView({ d }: { d: Detail }) {
       {r.status === "open" && !editing && (
         <button className="btn-ghost w-full" onClick={() => setEditing(true)}><Pencil size={16} /> Verzoek aanpassen</button>
       )}
-      {r.status !== "geannuleerd" && (
+      {r.status === "open" && r.regulars_until && (
+        <div className="card space-y-3 bg-sun/20">
+          <p className="text-sm"><strong className="block font-display text-[16px]">Eerst gevraagd: {(d.first_asked ?? []).join(", ")}</strong>
+            Is er {until(r.regulars_until)} nog niemand die kan, dan vraagt de app vanzelf de andere oppassers die passen.</p>
+          <button className="btn-ghost w-full" onClick={() => act(() => backend.call("open_to_all", { p_request: r.id }), "Je verzoek gaat nu naar iedereen die past.")}>Vraag nu ook de rest</button>
+        </div>
+      )}
+      {r.status !== "geannuleerd" && !(r.status === "open" && r.regulars_until) && (
         <p className="px-1 text-sm text-ink-soft">
           {d.matched_count ? `${d.matched_count} ${d.matched_count === 1 ? "buur past" : "buren passen"} bij dit verzoek en ${d.matched_count === 1 ? "heeft" : "hebben"} een melding gekregen.` :
             "Er is nog niemand die past. Pas tijd, budget of minimale leeftijd aan, of vraag het later opnieuw."}
@@ -175,6 +185,12 @@ function OwnerView({ d }: { d: Detail }) {
   );
 }
 
+/** "vandaag om 21:30" */
+function until(at: string) {
+  const { date, minutes } = localParts(new Date(at));
+  return `${relativeDay(date)} om ${fromMinutes(minutes)}`;
+}
+
 /** Spoedoproep: zeldzaam en bewust, zodat oppassers niet te vaak gestoord worden. */
 function BoostCard({ requestId, sent }: { requestId: string; sent?: { reached: number | null } | null }) {
   const { backend, act, refresh } = useApp();
@@ -250,7 +266,7 @@ function CancelRequest({ onConfirm }: { onConfirm: () => void }) {
 }
 
 function SitterView({ d }: { d: Detail }) {
-  const { backend, act, me } = useApp();
+  const { me, backend, act } = useApp();
   const [until, setUntil] = useState<string | null>(null);
   const ends = useShiftEnds();
   const agreed = me ? ends.find(d.request.id, me.id) : undefined;
@@ -270,6 +286,12 @@ function SitterView({ d }: { d: Detail }) {
         <div><p className="font-semibold">{r.parent_first_name}</p><p className="text-sm text-ink-soft">{r.street} · huisnummer volgt na bevestiging</p></div>
         <span className="ml-auto"><ReportButton targetId={r.parent_id} /></span></div>
       <Summary d={d} />
+      {me && (
+        <details className="card py-3 text-sm">
+          <summary className="cursor-pointer font-bold">Wat is een gebruikelijk tarief hiervoor?</summary>
+          <div className="mt-3"><RateAdvice age={me.age} kids={r.children_count} tasks={r.tasks ?? []} /></div>
+        </details>
+      )}
       {d.my_match?.over_budget && <p className="card border-sun/40 bg-sun/12 text-sm">Je tarief is hoger dan het budget, maar de ouder wil je toch graag zien.</p>}
 
       {confirmed.length > 0 ? (

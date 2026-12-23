@@ -5,6 +5,20 @@ export interface Release { version: string; date: string; items: { text: string;
 
 export const RELEASES: Release[] = [
   {
+    version: "1.5", date: "2026-12-23", items: [
+      { text: "Vraag eerst je vaste oppas. Kan die niet, dan vraagt de app vanzelf de rest.", roles: ["ouder"] },
+      { text: "Oppasbriefje: zet bedtijden, eten en noodnummers er één keer in. Je oppas leest het bij de afspraak.", roles: ["ouder"] },
+      { text: "Op Start zie je welke oppassers zelf een vrij moment hebben doorgegeven.", roles: ["ouder"] },
+      { text: "Een avond vrij? Geef het door op Start, dan zien ouders dat je kunt.", roles: ["oppas"] },
+      { text: "Tariefhulp: zie wat gebruikelijk is voor jouw leeftijd, het aantal kinderen en de taken. Ook of de kinderen al slapen telt mee.", roles: ["oppas"] },
+      { text: "Tariefhulp bij je aanvraag: een richtbedrag voor jouw aantal kinderen en wat de oppas doet, zoals eten geven of verschonen.", roles: ["ouder"] },
+      { text: "Heeft een ouder een oppasbriefje gemaakt, dan lees je dat bij je afspraak.", roles: ["oppas"] },
+      { text: "Vragen drie of meer gezinnen je vaker, dan staat dat op je profiel. Uitzetten kan bij Profiel.", roles: ["oppas"] },
+      { text: "Geeft je kind zelf een vrij moment door, dan krijg je daar bericht van.", roles: ["meekijker"] },
+      { text: "Bij Sms en instellingen zie je wanneer de automatische ronde voor het laatst draaide.", roles: ["beheer"] },
+    ],
+  },
+  {
     version: "1.4", date: "2026-12-23", items: [
       { text: "Oppassen kan nu vanaf 13 jaar. Onder de 16 adviseren we tot 22.00 uur. De oppas en de ouder kiezen zelf de eindtijd, ook per oppasdienst." },
       { text: "Zet je account een week of een maand op pauze. Daarna doe je vanzelf weer mee." },

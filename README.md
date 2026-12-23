@@ -1,6 +1,6 @@
 # Oppassen in de Bouvy Wijk
 
-Besloten, installeerbare buurtapp (PWA) voor de Bouvy Wijk in Muiden. Ouders die een oppas zoeken en buren die willen oppassen (volwassenen én tieners) vinden elkaar hier. Non-profit: geen commissie, geen betalingen in de app. Na een bevestigde match zien beide kanten elkaars naam, telefoon en e-mail.
+Besloten, installeerbare buurtapp (PWA) voor de Bouvy Wijk in Muiden. Ouders die een oppas zoeken en buren die willen oppassen (volwassenen én tieners) vinden elkaar hier. Geen commissie en geen betalingen in de app; per afspraak vraagt de app de ouder een kleine bijdrage. Na een bevestigde match zien beide kanten elkaars naam, telefoon en e-mail.
 
 **Stack:** Next.js 16 (App Router) + TypeScript + Tailwind 4 · Supabase (Postgres, magic link, RLS) · Web Push · Resend · Twilio (achter feature flag) · Vercel.
 
@@ -23,11 +23,12 @@ Seed-data: 5 ouders (Marieke, Joost, Fatima, Sanne, Pieter), 6 oppassers (Lotte 
 npm test
 ```
 
-60 tests:
+125 tests, waaronder:
 - `tests/matching.test.ts`: beschikbaarheid (ook over middernacht), vaste niet-momenten, vakanties, dubbele boekingen, budget en "boven budget", minimale leeftijd, eindtijden tieners (doordeweeks/weekend), wekelijkse reeksen.
 - `tests/notify.test.ts`: stille uren 22:30–07:30, spoed, nooit naar minderjarigen 's nachts, volgorde van kanalen, spoedregel, sms-maandlimiet.
 - `tests/rls.test.ts`: contactgegevens en huisnummer pas leesbaar na een **bevestigde** boeking (niet na een voorstel), ook voor de gekoppelde ouder van een tiener; anon ziet niets; de beheerder ziet geen nummers; geen directe schrijfrechten; `svc_`-functies niet aanroepbaar door gebruikers.
 - `tests/flow.test.ts`: de hele flow met meldingen, inclusief "al ingevuld", kopie aan de ouder van een tiener, annuleren, herinnering, feedbackvraag, sms-limiet, aanmelden, exporteren en verwijderen.
+- `tests/regulars.test.ts`: eerst de vaste oppassers (wachttijd, doorsturen, zonder cron), oppasbriefje (wie het leest en wanneer), "vaker gevraagd", vrije momenten en tariefhulp.
 
 De tests draaien het echte migratiebestand in PGlite, met een klein shim-bestand dat Supabase nabootst (`auth.uid()`, rollen en dezelfde standaardrechten als een nieuw Supabase-project).
 
@@ -109,9 +110,17 @@ Bij aanmelden vul je postcode en huisnummer in; straat en plaats komen uit de BA
 - **Beheer, tab Oppassers.** Per oppas: hoe vaak gevraagd, ja/nee, geen reactie, gekozen, nagekomen, zelf afgezegd, mediane reactietijd, feedback en meldingen. Ook zichtbaar (alleen voor de beheerder) bij het kiezen uit reacties.
 - **Voorrang beheerder.** Heeft de beheerder een open verzoek dat overlapt, dan krijgen oppassers die daar nog niet op reageerden een gelijktijdig verzoek van een ander pas na `admin_priority_minutes` (standaard 30, instelbaar in Beheer, 0 = uit). Verzoeken van de beheerder staan bovenaan in de inbox.
 
+## Vaste oppassers, oppasbriefje, vrije momenten en tariefhulp
+
+- **Eerst je vaste oppassers.** Bij een nieuw verzoek kan de ouder eerst de oppassers laten vragen die al eens bij het huishouden waren (`regular_sitters`). `requests.regulars_until` is het moment waarop de rest volgt; `svc_release_requests` geeft het verzoek vrij als de tijd om is of als iedereen die eerst gevraagd is niet kan. **Dit heeft de cron nodig:** draaide `/api/cron` het afgelopen half uur niet (`app_settings.cron_last_at`), dan gaat elk verzoek meteen naar iedereen. Beheer → Sms laat zien wanneer de ronde voor het laatst draaide.
+- **Oppasbriefje (`/oppasbriefje`).** Eén per huishouden (`sitter_notes`). De oppas leest het via `read_sitter_note`, met dezelfde regel als de chat: afspraak bevestigd en afgerond door de ouder, tot 12 uur na het oppassen.
+- **Vaker gevraagd.** `repeat_families` telt gezinnen met minstens twee afgeronde verzoeken bij dezelfde oppas; zichtbaar vanaf drie gezinnen en uit te zetten door de oppas.
+- **Vrije momenten.** Een oppas geeft een dag en tijd door (`sitter_offers`); ouders zien die op Start. Zo'n moment gaat in de matching voor het weekrooster, niet voor vakanties en de eindtijden van een tiener.
+- **Tariefhulp.** Richtbedragen per leeftijd, met een toeslag per extra kind en voor extra taken, in `src/lib/domain/rates.ts` (`adviseRate`). Slapen de kinderen al, dan geldt de onderkant. Het is een advies; matching en betaling veranderen er niet door. Werk de bedragen af en toe bij.
+
 ## Bijdrage voor de app
 
-De app is zonder winstoogmerk; de bijdrage dekt alleen onkosten zoals hosting en aanpassingen.
+De app is in eigen tijd gemaakt. Met de bijdrage betalen ouders mee aan de kosten en aan het werk dat erin zit.
 
 - Vóór een match gaat het nergens over betalen. Staat de afspraak, dan zien ouder en oppas meteen elkaars gegevens en krijgt de ouder de melding dat er een oppas is, met een verzoek om een kleine bijdrage (standaard €1).
 - Betalen gaat via bunq.me, op vertrouwen. De omschrijving is `Oppas-app <voornaam> <code>`, met een unieke code van 5 cijfers per afspraak (`fee_requests`). Contactgegevens hangen er niet van af.
