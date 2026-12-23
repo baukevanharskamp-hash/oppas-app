@@ -31,6 +31,7 @@ function Content() {
     <Page title="Profiel">
       <ModeSwitch />
       <Details me={me} />
+      {me.age >= 18 && <DonateSection />}
       <TourButton />
       {asSitter && <SitterProfile me={me} />}
       {asSitter && <Section title="Betalen" id="betalen"><PaymentSettings me={me} /></Section>}
@@ -47,7 +48,6 @@ function Content() {
           ...(!me.is_parent && !me.is_sitter ? ["meekijker" as const] : []), ...(me.is_admin ? ["beheer" as const] : [])]} />
       </Section>
       <Privacy />
-      {me.age >= 18 && <Section title="Over deze app"><DonateSection /></Section>}
     </Page>
   );
 }

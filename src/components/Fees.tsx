@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { Heart } from "lucide-react";
 import { useApp, useRpc } from "./AppProvider";
+import { Section } from "./ui";
 
 export interface MyFees { bunq_me: string; code: string; donation_due: boolean }
 
@@ -54,18 +55,29 @@ export function DonateSection() {
   if (!f?.bunq_me) return null;
   const value = Math.max(0, Number(amount.replace(",", ".")) || 0);
   return (
-    <div className="space-y-3 px-1 text-sm text-ink-soft">
-      <p>Deze app is gemaakt door een buurtgenoot, in eigen tijd, uit pure frustratie dat een oppas vinden altijd zo lastig is. Vind je hem handig en wil je iets terugdoen? Dat kan, maar het hoeft echt niet.</p>
+    <Section title="Steun de app" id="doneren">
+    <div className="rounded-[20px] border-2 border-ink bg-sun/25 p-4 shadow-card">
+      <div className="flex items-start gap-3">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] border-2 border-ink bg-coral text-white shadow-card" aria-hidden><Heart size={20} fill="currentColor" /></span>
+        <div className="text-sm">
+          <p className="font-display text-[17px] font-extrabold leading-tight">Vind je de app handig?</p>
+          <p className="mt-1 text-ink-soft">Een buurtgenoot bouwde hem in eigen tijd, zonder winstoogmerk. Een kleine donatie helpt de kosten te dragen. Het hoeft echt niet.</p>
+        </div>
+      </div>
       {!open ? (
-        <button className="inline-flex items-center gap-1.5 font-semibold text-ink underline" onClick={() => setOpen(true)}><Heart size={15} /> Doneren</button>
+        <button className="btn-primary mt-3 w-full" onClick={() => setOpen(true)}><Heart size={18} /> Doneer een klein bedrag</button>
       ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          {["2", "5", "10"].map((v) => <button key={v} type="button" className={amount === v ? "chip-on" : "chip"} onClick={() => setAmount(v)}>€{v}</button>)}
-          <label className="flex items-center gap-1 font-bold text-ink">€<input className="input w-20" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Eigen bedrag" /></label>
-          <a className={`btn-ink ${value < 0.5 ? "pointer-events-none opacity-50" : ""}`} href={bunqLink(f.bunq_me, value, `Donatie ${f.code}`)} target="_blank" rel="noopener noreferrer">Via bunq.me</a>
+        <div className="mt-3 space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {["2", "5", "10"].map((v) => <button key={v} type="button" className={amount === v ? "chip-on" : "chip"} onClick={() => setAmount(v)}>€{v}</button>)}
+            <label className="flex items-center gap-1 text-sm font-bold">€<input className="input w-20" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Eigen bedrag" /></label>
+          </div>
+          <a className={`btn-primary w-full ${value < 0.5 ? "pointer-events-none opacity-50" : ""}`} href={bunqLink(f.bunq_me, value, `Donatie ${f.code}`)} target="_blank" rel="noopener noreferrer"><Heart size={18} /> Doneer €{amount || "0"} via bunq.me</a>
+          <button type="button" className="w-full text-center text-sm text-ink-soft underline" onClick={() => setOpen(false)}>Toch niet</button>
         </div>
       )}
     </div>
+    </Section>
   );
 }
 
