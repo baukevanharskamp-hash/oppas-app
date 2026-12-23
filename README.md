@@ -23,11 +23,12 @@ Seed-data: 5 ouders (Marieke, Joost, Fatima, Sanne, Pieter), 6 oppassers (Lotte 
 npm test
 ```
 
-60 tests:
+116 tests, waaronder:
 - `tests/matching.test.ts`: beschikbaarheid (ook over middernacht), vaste niet-momenten, vakanties, dubbele boekingen, budget en "boven budget", minimale leeftijd, eindtijden tieners (doordeweeks/weekend), wekelijkse reeksen.
 - `tests/notify.test.ts`: stille uren 22:30–07:30, spoed, nooit naar minderjarigen 's nachts, volgorde van kanalen, spoedregel, sms-maandlimiet.
 - `tests/rls.test.ts`: contactgegevens en huisnummer pas leesbaar na een **bevestigde** boeking (niet na een voorstel), ook voor de gekoppelde ouder van een tiener; anon ziet niets; de beheerder ziet geen nummers; geen directe schrijfrechten; `svc_`-functies niet aanroepbaar door gebruikers.
 - `tests/flow.test.ts`: de hele flow met meldingen, inclusief "al ingevuld", kopie aan de ouder van een tiener, annuleren, herinnering, feedbackvraag, sms-limiet, aanmelden, exporteren en verwijderen.
+- `tests/regulars.test.ts`: eerst de vaste oppassers (wachttijd, doorsturen, zonder cron), oppasbriefje (wie het leest en wanneer), "vaker gevraagd", vrije momenten en tariefhulp.
 
 De tests draaien het echte migratiebestand in PGlite, met een klein shim-bestand dat Supabase nabootst (`auth.uid()`, rollen en dezelfde standaardrechten als een nieuw Supabase-project).
 

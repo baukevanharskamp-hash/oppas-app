@@ -7,7 +7,7 @@ export const RELEASES: Release[] = [
   {
     version: "1.5", date: "2026-12-23", items: [
       { text: "Vraag eerst je vaste oppas. Kan die niet, dan vraagt de app vanzelf de rest.", roles: ["ouder"] },
-      { text: "Oppasbriefje: zet bedtijden, eten en noodnummers één keer op papier. Je oppas leest het bij de afspraak.", roles: ["ouder"] },
+      { text: "Oppasbriefje: zet bedtijden, eten en noodnummers er één keer in. Je oppas leest het bij de afspraak.", roles: ["ouder"] },
       { text: "Op Start zie je welke oppassers zelf een vrij moment hebben doorgegeven.", roles: ["ouder"] },
       { text: "Een avond vrij? Geef het door op Start, dan zien ouders dat je kunt.", roles: ["oppas"] },
       { text: "Tariefhulp: zie bij Profiel wat gebruikelijk is voor jouw leeftijd.", roles: ["oppas"] },
