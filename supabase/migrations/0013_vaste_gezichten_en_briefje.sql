@@ -193,7 +193,7 @@ $$;
 -- Een vrij moment doorgeven. Eén per dag; opnieuw doorgeven past het aan. De eindtijden van een tiener gelden ook hier.
 create or replace function public.add_offer(p_date date, p_start time, p_end time) returns void
 language plpgsql security definer set search_path = public as $$
-declare v_uid uuid := require_member(); v_max time; v_new boolean;
+declare v_uid uuid := require_member(); v_max time; v_legal time; v_new boolean;
 begin
   if not (select is_sitter from profiles where id = v_uid) then raise exception 'Alleen oppassers kunnen een vrij moment doorgeven.'; end if;
   if p_start = p_end then raise exception 'Begin- en eindtijd zijn gelijk.'; end if;
@@ -201,6 +201,14 @@ begin
   if p_date > current_date + 28 then raise exception 'Kies een dag in de komende vier weken.'; end if;
   if exists (select 1 from availability_exceptions where user_id = v_uid and p_date between start_date and end_date) then
     raise exception 'Je hebt op deze dag afwezigheid ingevuld. Haal die eerst weg.';
+  end if;
+  if member_age(v_uid, p_date) < 13 then raise exception 'Oppassen kan vanaf 13 jaar.'; end if;
+  -- Onder de 16 gelden de wettelijke werktijden: 07:00 tot 19:00, in het weekend tot 20:00 (net als in matching.ts).
+  if member_age(v_uid, p_date) < 16 then
+    v_legal := case when extract(isodow from p_date) >= 6 then time '20:00' else time '19:00' end;
+    if p_start < time '07:00' or p_end <= p_start or p_end > v_legal then
+      raise exception 'Onder de 16 mag je op deze dag oppassen tussen 07:00 en %.', to_char(v_legal, 'HH24:MI');
+    end if;
   end if;
   if member_age(v_uid, p_date) < 18 then
     select min(case when extract(isodow from p_date) in (5, 6) then max_end_weekend else max_end_weekday end) into v_max
@@ -277,7 +285,7 @@ begin
     values (v_uid, (select household_id from profiles where id = v_uid), p_kind, p_start_date,
       case when p_kind = 'wekelijks' then p_series_end_date end, p_start_time, p_end_time,
       p_budget, coalesce(p_allow_over_budget, false), coalesce(p_children_count, 1),
-      coalesce(p_children_ages, '{}'), greatest(12, coalesce(p_min_age, 12)), coalesce(p_note, ''),
+      coalesce(p_children_ages, '{}'), greatest(13, coalesce(p_min_age, 13)), coalesce(p_note, ''),
       coalesce(p_is_urgent, false), coalesce(p_escalate_after, 60), p_tasks,
       case when p_first_minutes is not null then least(greatest(p_first_minutes, 15), 1440) end,
       case when p_first_minutes is not null then (select id from profiles where id = p_first_sitter and is_sitter and status = 'active') end)
