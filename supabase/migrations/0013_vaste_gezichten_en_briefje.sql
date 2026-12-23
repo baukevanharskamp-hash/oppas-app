@@ -193,7 +193,7 @@ $$;
 -- Een vrij moment doorgeven. Eén per dag; opnieuw doorgeven past het aan. De eindtijden van een tiener gelden ook hier.
 create or replace function public.add_offer(p_date date, p_start time, p_end time) returns void
 language plpgsql security definer set search_path = public as $$
-declare v_uid uuid := require_member(); v_max time; v_legal time; v_new boolean;
+declare v_uid uuid := require_member(); v_max time; v_new boolean;
 begin
   if not (select is_sitter from profiles where id = v_uid) then raise exception 'Alleen oppassers kunnen een vrij moment doorgeven.'; end if;
   if p_start = p_end then raise exception 'Begin- en eindtijd zijn gelijk.'; end if;
@@ -203,20 +203,14 @@ begin
     raise exception 'Je hebt op deze dag afwezigheid ingevuld. Haal die eerst weg.';
   end if;
   if member_age(v_uid, p_date) < 13 then raise exception 'Oppassen kan vanaf 13 jaar.'; end if;
-  -- Onder de 16 gelden de wettelijke werktijden: 07:00 tot 19:00, in het weekend tot 20:00 (net als in matching.ts).
+  -- Onder de 16 uiterlijk tot 22:00, of vroeger als de ouder dat instelde. Een tijd na middernacht (vóór 06:00) wordt dus ook 22:00.
   if member_age(v_uid, p_date) < 16 then
-    v_legal := case when extract(isodow from p_date) >= 6 then time '20:00' else time '19:00' end;
-    if p_start < time '07:00' or p_end <= p_start or p_end > v_legal then
-      raise exception 'Onder de 16 mag je op deze dag oppassen tussen 07:00 en %.', to_char(v_legal, 'HH24:MI');
-    end if;
-  end if;
-  if member_age(v_uid, p_date) < 18 then
-    select min(case when extract(isodow from p_date) in (5, 6) then max_end_weekend else max_end_weekday end) into v_max
-      from guardian_links where minor_id = v_uid and approved_at is not null;
-    -- Een maximum vóór 06:00 betekent na middernacht.
-    if v_max is not null and (p_end - time '00:00' + case when p_end <= p_start then interval '24 hours' else interval '0' end
-        > v_max - time '00:00' + case when v_max < time '06:00' then interval '24 hours' else interval '0' end) then
-      raise exception 'Je ouder heeft ingesteld dat je op deze dag tot % mag oppassen.', to_char(v_max, 'HH24:MI');
+    select min(least(case when m < time '06:00' then time '22:00' else m end, time '22:00')) into v_max
+      from (select case when extract(isodow from p_date) in (5, 6) then max_end_weekend else max_end_weekday end as m
+            from guardian_links where minor_id = v_uid and approved_at is not null) g;
+    v_max := coalesce(v_max, time '22:00');
+    if p_end <= p_start or p_end > v_max then
+      raise exception 'Op deze dag mag je oppassen tot %.', to_char(v_max, 'HH24:MI');
     end if;
   end if;
   v_new := not exists (select 1 from sitter_offers where sitter_id = v_uid and date = p_date);

@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { CalendarPlus, ChevronRight } from "lucide-react";
-import { addDays, formatDate, formatSlot, isoWeekday, relativeDay, todayLocal } from "@/lib/domain/time";
-import { isWeekendEvening, LEGAL_END_WEEKDAY, LEGAL_END_WEEKEND } from "@/lib/domain/matching";
+import { addDays, formatDate, formatSlot, relativeDay, todayLocal } from "@/lib/domain/time";
+import { isWeekendEvening } from "@/lib/domain/matching";
 import type { Offer } from "@/lib/types";
 import { useApp, useRpc } from "./AppProvider";
 import { Avatar, Modal, SaveButton, Section } from "./ui";
@@ -36,18 +36,14 @@ function OfferForm({ onDone }: { onDone: () => void }) {
   const { me, backend } = useApp();
   const today = todayLocal();
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(today, i)), [today]);
-  // Onder de 16 geldt de wettelijke eindtijd; de ouder van een tiener kan een vroegere tijd instellen.
+  // Onder de 16 uiterlijk tot 22:00; de ouder kan een vroegere tijd instellen. Na middernacht (vóór 06:00) wordt ook 22:00.
   const young = !!me && me.age < 16;
-  const maxFor = (d: string) => {
-    const g = me && me.age < 18 ? me.guardians.filter((x) => x.approved) : [];
-    const night = (t: string) => (t < "06:00" ? `2${t}` : `1${t}`); // na middernacht is later dan de avond
-    const ends = g.map((x) => (isWeekendEvening(d) ? x.max_end_weekend : x.max_end_weekday).slice(0, 5));
-    if (young) ends.push(isoWeekday(d) >= 6 ? LEGAL_END_WEEKEND : LEGAL_END_WEEKDAY);
-    return ends.sort((a, b) => night(a).localeCompare(night(b)))[0];
-  };
-  const endFor = (d: string) => { const m = maxFor(d); return m && m >= "06:00" && m < "23:00" ? m : "23:00"; };
+  const maxFor = (d: string) => young ? me.guardians.filter((x) => x.approved)
+    .map((x) => (isWeekendEvening(d) ? x.max_end_weekend : x.max_end_weekday).slice(0, 5))
+    .filter((t) => t >= "06:00" && t < "22:00").sort()[0] ?? "22:00" : undefined;
+  const endFor = (d: string) => maxFor(d) ?? "23:00";
   const [date, setDate] = useState(days.find(isWeekendEvening) ?? today);
-  const [start, setStart] = useState(young ? "15:00" : "19:00");
+  const [start, setStart] = useState(young ? "17:00" : "19:00");
   const [end, setEnd] = useState(endFor(date));
   const pick = (d: string) => { setDate(d); setEnd(endFor(d)); };
   const max = maxFor(date);
