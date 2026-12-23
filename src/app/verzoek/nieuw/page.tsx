@@ -33,7 +33,7 @@ function Form() {
   const [more, setMore] = useState(false);
   const [budget, setBudget] = useState("10");
   const [allowOver, setAllowOver] = useState(true);
-  const [minAge, setMinAge] = useState("12");
+  const [minAge, setMinAge] = useState("13");
   const [ages, setAges] = useState("");
   const [note, setNote] = useState("");
   const [escalate, setEscalate] = useState("60");
@@ -60,7 +60,7 @@ function Form() {
       p_start_time: slot!.start, p_end_time: slot!.end, p_budget: budget ? Number(budget.replace(",", ".")) : null,
       p_allow_over_budget: allowOver, p_children_count: kids,
       p_children_ages: ages.split(/[,\s]+/).map((x) => parseInt(x)).filter((x) => !isNaN(x) && x >= 0 && x < 18),
-      p_min_age: Number(minAge) || 12, p_note: note, p_is_urgent: urgent, p_escalate_after: Number(escalate) || 60, p_tasks: tasks,
+      p_min_age: Number(minAge) || 13, p_note: note, p_is_urgent: urgent, p_escalate_after: Number(escalate) || 60, p_tasks: tasks,
     }), "Verzoek verstuurd naar passende oppassers.");
     setBusy(false);
     if (id) router.push(`/verzoek/${id}`);
@@ -129,7 +129,7 @@ function Form() {
             <label><span className="label">Budget per uur (€)</span><input inputMode="decimal" className="input" value={budget} onChange={(e) => setBudget(e.target.value)} /></label>
             <label><span className="label">Minimale leeftijd oppas</span>
               <select className="input" value={minAge} onChange={(e) => setMinAge(e.target.value)}>
-                {[12, 14, 15, 16, 18, 21].map((a) => <option key={a} value={a}>{a} jaar</option>)}
+                {[13, 14, 15, 16, 18, 21].map((a) => <option key={a} value={a}>{a} jaar</option>)}
               </select></label>
           </div>
           <label className="flex items-center gap-3 text-sm"><input type="checkbox" className="h-5 w-5 accent-coral" checked={allowOver} onChange={(e) => setAllowOver(e.target.checked)} />

@@ -5,6 +5,7 @@ import { useApp, useRpc } from "@/components/AppProvider";
 import { Gate } from "@/components/Gate";
 import { ChildCard, GuardianDecline, watchStatus } from "@/components/Guardian";
 import { Avatar, Empty, Page, Section } from "@/components/ui";
+import { LEGAL_END_WEEKDAY, endsWithinLimit } from "@/lib/domain/matching";
 import { formatSlot, relativeDay } from "@/lib/domain/time";
 
 interface ChildReq {
@@ -35,7 +36,7 @@ function Kinderen() {
         </div>
       </div>
       {!data ? <div className="skeleton h-40" /> : data.length === 0 ? (
-        <Empty icon={<Eye size={22} />}>Je hebt nog geen kind gekoppeld. Maak bij Profiel een uitnodiging voor je kind (12 tot 18).</Empty>
+        <Empty icon={<Eye size={22} />}>Je hebt nog geen kind gekoppeld. Maak bij Profiel een uitnodiging voor je kind (13 tot 18).</Empty>
       ) : data.map((c) => {
         const meChild = me.children.find((x) => x.minor_id === c.minor_id);
         const open = c.requests.filter((r) => !r.confirmed);
@@ -51,7 +52,7 @@ function Kinderen() {
             <div className="grid grid-cols-3 gap-2">
               <Stat Icon={BellRing} value={String(open.length)} label="verzoeken" tone="bg-coral/12 text-coral" />
               <Stat Icon={CalendarHeart} value={String(c.upcoming_count)} label="afspraken" tone="bg-mint/14 text-mint" />
-              <Stat Icon={Clock3} value={c.max_end_weekday.slice(0, 5)} label="uiterlijk thuis" tone="bg-violet/12 text-violet" />
+              <Stat Icon={Clock3} value={c.age < 16 && endsWithinLimit("12:00", LEGAL_END_WEEKDAY, c.max_end_weekday) ? LEGAL_END_WEEKDAY : c.max_end_weekday.slice(0, 5)} label="uiterlijk thuis" tone="bg-violet/12 text-violet" />
             </div>
 
             <Section title={`Verzoeken aan ${c.first_name}`}>

@@ -6,6 +6,7 @@ export interface Release { version: string; date: string; items: { text: string;
 export const RELEASES: Release[] = [
   {
     version: "1.4", date: "2026-12-23", items: [
+      { text: "Oppassen kan nu vanaf 13 jaar. Onder de 16 gelden de wettelijke tijden: maandag tot en met vrijdag tot 19.00 uur, in het weekend tot 20.00 uur." },
       { text: "Zet je account een week of een maand op pauze. Daarna doe je vanzelf weer mee." },
       { text: "Zet een bevestigde afspraak in je agenda: Apple, Google, Outlook of als .ics-bestand." },
       { text: "Op de startpagina staat nu uitleg voor jouw rol: hoe het werkt, veiligheid en veelgestelde vragen." },

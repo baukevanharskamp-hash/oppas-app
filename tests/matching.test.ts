@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
-  evaluateOccurrence, matchRequest, endsWithinLimit, ageOn,
+  evaluateOccurrence, matchRequest, endsWithinLimit, withinLegalHours, ageOn,
   type Candidate, type MatchRequest,
 } from "@/lib/domain/matching";
 
@@ -94,25 +94,38 @@ describe("budget", () => {
 });
 
 describe("leeftijd en tieners", () => {
+  const ZA = "2027-01-09", MIDDAG = { start_time: "17:00", end_time: "19:00" };
   const teen = (over: Partial<Candidate> = {}) => sitter({
     birthdate: "2011-06-01", guardian_approved: true, max_end_weekday: "21:00", max_end_weekend: "23:00", ...over,
   });
   test("minimale leeftijd", () => {
     expect(ageOn("2011-06-01", MA)).toBe(15);
-    expect(ev(teen(), req({ min_sitter_age: 16, end_time: "21:00" })).reasons).toContain("te jong voor dit verzoek");
-    expect(ev(teen(), req({ min_sitter_age: 15, end_time: "21:00" })).ok).toBe(true);
+    expect(ev(teen(), req({ min_sitter_age: 16, ...MIDDAG })).reasons).toContain("te jong voor dit verzoek");
+    expect(ev(teen(), req({ min_sitter_age: 15, ...MIDDAG })).ok).toBe(true);
+  });
+  test("vanaf 13 jaar, ook als een ouder 12 invult", () => {
+    expect(ev(teen({ birthdate: "2014-01-04" }), req({ min_sitter_age: 12, ...MIDDAG })).ok).toBe(true);
+    expect(ev(teen({ birthdate: "2014-01-05" }), req({ min_sitter_age: 12, ...MIDDAG })).reasons).toContain("te jong voor dit verzoek");
   });
   test("verjaardag telt op de dag zelf", () => {
     expect(ageOn("2011-01-04", MA)).toBe(16);
     expect(ageOn("2011-01-05", MA)).toBe(15);
   });
-  test("doordeweeks: eindtijd later dan maximum past niet", () => {
-    expect(ev(teen(), req({ end_time: "22:00" }), MA).reasons).toContain("eindtijd later dan toegestaan");
-    expect(ev(teen(), req({ end_time: "21:00" }), MA).ok).toBe(true);
+  test("onder de 16: wettelijke tijden, doordeweeks 19:00 en in het weekend 20:00", () => {
+    const tot = (end_time: string, date: string, start_time = "17:00") => ev(teen(), req({ start_time, end_time }), date).ok;
+    expect([tot("19:00", MA), tot("19:15", MA)]).toEqual([true, false]);
+    expect([tot("19:00", VR), tot("19:15", VR)]).toEqual([true, false]);
+    expect([tot("20:00", ZA), tot("20:15", ZA)]).toEqual([true, false]);
+    expect(tot("00:30", ZA)).toBe(false);
+    expect([withinLegalHours(ZA, "07:00", "09:00"), withinLegalHours(ZA, "06:30", "09:00")]).toEqual([true, false]);
   });
-  test("vrijdagavond telt als weekend (ruimer maximum)", () => {
-    expect(ev(teen(), req({ end_time: "22:30" }), VR).ok).toBe(true);
-    expect(ev(teen(), req({ end_time: "23:15" }), VR).ok).toBe(false);
+  test("onder de 16: een strengere tijd van de ouder gaat voor", () => {
+    expect(ev(teen({ max_end_weekday: "18:30" }), req(MIDDAG), MA).reasons).toContain("eindtijd later dan toegestaan");
+  });
+  test("16 met gekoppelde ouder: vrijdagavond telt als weekend (ruimer maximum)", () => {
+    const c = teen({ birthdate: "2009-06-01" });
+    expect(ev(c, req({ end_time: "22:30" }), VR).ok).toBe(true);
+    expect(ev(c, req({ end_time: "23:15" }), VR).ok).toBe(false);
   });
   test("tiener zonder goedkeuring van ouder krijgt niets", () => {
     expect(ev(teen({ guardian_approved: false }), req({ end_time: "21:00" })).reasons).toContain("wacht op goedkeuring ouder");

@@ -216,7 +216,7 @@ function Children({ me }: { me: Me }) {
       {me.children.map((c) => <ChildCard key={c.minor_id} c={c} />)}
       {me.children.length > 0 && <Link href="/kinderen" className="btn-ghost w-full">Meekijken: verzoeken en afspraken van je kind</Link>}
       <div className="card space-y-2">
-        <p className="text-sm text-ink-soft">Wil je kind oppassen via de app? Maak een uitnodiging. Is je kind 12 tot 16, dan keur jij het account goed en stel je de eindtijden in. Vanaf 16 beheert je kind het account zelf; via jouw uitnodiging kun je wel meekijken. Ook voor je partner kun je een uitnodiging maken.</p>
+        <p className="text-sm text-ink-soft">Wil je kind oppassen via de app? Maak een uitnodiging. Is je kind 13 tot 16, dan keur jij het account goed en stel je de eindtijden in. Vanaf 16 beheert je kind het account zelf; via jouw uitnodiging kun je wel meekijken. Ook voor je partner kun je een uitnodiging maken.</p>
         <div className="grid grid-cols-2 gap-2">
           <button className="btn-ink px-3 text-sm" onClick={() => makeInvite(true, "Kind")}><Baby size={18} className="shrink-0" />Kind uitnodigen</button>
           <button className="btn-ink px-3 text-sm" onClick={() => makeInvite(false, "Huisgenoot")}><UserPlus size={18} className="shrink-0" />Huisgenoot uitnodigen</button>
