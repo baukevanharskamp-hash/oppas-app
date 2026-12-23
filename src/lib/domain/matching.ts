@@ -103,11 +103,14 @@ export function endsWithinLimit(start: string, end: string, max: string): boolea
 /** Vanaf deze leeftijd mag je oppassen. */
 export const MIN_SITTER_AGE = 13;
 
-/** Onder de 16 eindigt een oppasbeurt uiterlijk om deze tijd. De ouder kan een vroegere tijd kiezen. */
-export const TEEN_LATEST_END = "22:00";
-/** De eindtijd die echt geldt: die van de ouder, maar nooit later dan 22:00. */
-export function teenEnd(parentMax: string): string {
-  return endsWithinLimit("12:00", TEEN_LATEST_END, parentMax) ? TEEN_LATEST_END : parentMax.slice(0, 5);
+/** Advies van de app voor de eindtijd onder de 16. Geen grens: ouder en oppas kiezen zelf. */
+export const TEEN_ADVICE_END = "22:00";
+export const TEEN_ADVICE = "Advies van de app: onder de 16 tot 22.00 uur. De overheid noemt voor 13 tot en met 15 jaar vroegere tijden, van 19.00 tot 21.00 uur.";
+
+/** De tijd die ouder en kind hebben gekozen. Alleen onder de 16. */
+function familyEnd(c: Candidate, date: string): string | null {
+  if (ageOn(c.birthdate, date) >= 16) return null;
+  return isWeekendEvening(date) ? c.max_end_weekend : c.max_end_weekday;
 }
 
 export interface MatchOptions { /** Spoedoproep: het vaste rooster telt niet mee (vakantie en andere afspraken wel). */ anyTime?: boolean }
@@ -115,7 +118,13 @@ export interface MatchOptions { /** Spoedoproep: het vaste rooster telt niet mee
 export function evaluateOccurrence(c: Candidate, req: MatchRequest, occ: Occurrence, opts: MatchOptions = {}): Evaluation {
   const reasons: string[] = [];
   let overBudget = false;
-  const want = slot(occ.date, req.start_time, req.end_time);
+  // Onder de 16: loopt het verzoek langer door dan de gezinstijd, dan kijken we of het tot die tijd past.
+  // De oppas laat daarbij zien tot hoe laat het kan (zie set_shift_end). Er moet minstens een uur overblijven.
+  const family = familyEnd(c, occ.date);
+  const shorter = family != null && !endsWithinLimit(req.start_time, req.end_time, family);
+  const familyMinutes = family == null ? 0 : toMinutes(family) + (toMinutes(family) < 360 ? 1440 : 0);
+  const startsInTime = !shorter || familyMinutes - toMinutes(req.start_time) >= 60;
+  const want = slot(occ.date, req.start_time, shorter && startsInTime ? family!.slice(0, 5) : req.end_time);
 
   if (c.household_id === req.household_id) reasons.push("eigen huishouden");
 
@@ -151,13 +160,10 @@ export function evaluateOccurrence(c: Candidate, req: MatchRequest, occ: Occurre
   const age = ageOn(c.birthdate, occ.date);
   if (age < Math.max(MIN_SITTER_AGE, req.min_sitter_age)) reasons.push("te jong voor dit verzoek");
 
-  // 7. Jonger dan 16: goedgekeurd door ouder en binnen de eindtijd van de ouder, uiterlijk 22:00.
+  // 7. Jonger dan 16: goedgekeurd door de ouder, en het begint ruim voor de gezinstijd.
   //    Vanaf 16 bepaalt de oppas zelf hoe laat het wordt, ook als een ouder meekijkt.
-  if (age < 16) {
-    const max = isWeekendEvening(occ.date) ? c.max_end_weekend : c.max_end_weekday;
-    if (!c.guardian_approved) reasons.push("wacht op goedkeuring ouder");
-    if (!max || !endsWithinLimit(req.start_time, req.end_time, teenEnd(max))) reasons.push("eindtijd later dan toegestaan");
-  }
+  if (age < 16 && !c.guardian_approved) reasons.push("wacht op goedkeuring ouder");
+  if (!startsInTime) reasons.push("begint te laat voor de gezinstijd");
 
   return { ok: reasons.length === 0, overBudget, reasons };
 }

@@ -33,7 +33,7 @@ const STEPS: Record<Role, Step[]> = {
   ],
   meekijker: [
     { tone: "coral", icon: <UserPlus size={22} strokeWidth={2.4} />, title: "Nodig je kind uit", text: "Onder Profiel maak je een link voor je kind. Je kind maakt daarmee een eigen account." },
-    { tone: "sun", icon: <Check size={22} strokeWidth={2.6} />, title: "Keur het account goed", text: "Is je kind jonger dan 16? Dan doet het pas mee als jij het goedkeurt. Je kiest ook hoe laat het uiterlijk thuis is." },
+    { tone: "sun", icon: <Check size={22} strokeWidth={2.6} />, title: "Keur het account goed", text: "Is je kind jonger dan 16? Dan doet het pas mee als jij het goedkeurt. Samen kiezen jullie tot hoe laat oppassen kan." },
     { tone: "mint", icon: <Eye size={22} strokeWidth={2.4} />, title: "Kijk mee", text: "Je krijgt een kopie van elk bericht aan je kind. Bij Meekijken zie je verzoeken en afspraken." },
   ],
 };
@@ -48,7 +48,7 @@ const SAFE: Record<Role, Item[]> = {
   oppas: [
     { icon: <Home size={20} />, title: "Alleen buren vragen je", text: "Wie oppas vraagt, woont in de Bouvy Wijk en heeft een account op een vast adres." },
     { icon: <EyeOff size={20} />, title: "Jouw nummer blijft privé", text: "Je telefoon, mail en achternaam ziet een ouder pas bij een bevestigde afspraak." },
-    { icon: <Users size={20} />, title: "Ben je jonger dan 16?", text: "Dan keurt je ouder je account goed, kijkt mee en bepaalt hoe laat je uiterlijk thuis bent. Vragen die later eindigen krijg je niet." },
+    { icon: <Users size={20} />, title: "Ben je jonger dan 16?", text: "Dan keurt je ouder je account goed en kijkt mee. Samen kiezen jullie tot hoe laat je kunt, ook per oppasdienst." },
     { icon: <Flag size={20} />, title: "Voelt iets niet goed?", text: "Zeg de afspraak af of meld het bij een afspraak. De beheerder kijkt ernaar." },
   ],
   meekijker: [
@@ -63,14 +63,14 @@ const FAQ_DATA = {
   kosten: { q: "Wat kost het?", a: "Aanmelden, oppas vragen en oppassen is gratis. Het oppasgeld spreek je zelf af met de oppas en dat betaal je ook zelf. Daar zit de app niet tussen." },
   bijdrage: { q: "Waarom vraagt de app om €1?", a: "Na een bevestigde afspraak vraagt de app de ouder om een bijdrage van €1 via bunq.me. Dat gaat op vertrouwen en dekt alleen de kosten, zoals sms en de website. Er zit geen winst op." },
   gegevens: { q: "Wie ziet mijn gegevens?", a: "Andere buren zien je voornaam, je straat, je leeftijd en je foto of avatar. De foto van een tiener zie je pas na een afspraak. Je nummer, mail, achternaam en huisnummer ziet alleen degene met wie je een bevestigde afspraak hebt." },
-  leeftijd: { q: "Vanaf welke leeftijd mag je oppassen?", a: "Vanaf 16 jaar meld je je zelf aan. Van 13 tot 16 jaar nodigt je ouder je uit en keurt je account goed. Onder de 16 kan oppassen tot 22.00 uur. Oppassers mogen ook buiten de wijk wonen." },
+  leeftijd: { q: "Vanaf welke leeftijd mag je oppassen?", a: "Vanaf 16 jaar meld je je zelf aan. Van 13 tot 16 jaar nodigt je ouder je uit en keurt je account goed. Onder de 16 adviseren we tot 22.00 uur; de oppas en de ouder kiezen zelf de eindtijd. Oppassers mogen ook buiten de wijk wonen." },
   pauze: { q: "Kan ik even niet meedoen?", a: "Ja. Zet je account onder Profiel een week of een maand op pauze. Daarna doe je vanzelf weer mee." },
   verdienen: { q: "Hoeveel verdien ik?", a: "Je kiest zelf je uurtarief onder Profiel. Na afloop vul je de uren in, de ouder bevestigt en betaalt jou zelf. De app helpt met een betaalverzoek, maar het geld gaat nooit via de app." },
   oppasbetalen: { q: "Moet ik als oppas iets betalen?", a: "Nee. Oppassen is gratis. Alleen de ouder krijgt na een bevestigde afspraak een verzoek om €1 voor de kosten van de app." },
   geenvragen: { q: "Ik krijg geen vragen, hoe kan dat?", a: "Je krijgt alleen vragen die passen bij je rooster, je leeftijd en je uurtarief. Zet meer tijden in je rooster of kijk of je tarief past bij wat ouders vragen." },
   kindgeld: { q: "Moet mijn kind iets betalen?", a: "Nee. Oppassen is gratis. Je kind spreekt zelf een uurtarief af en de ouder betaalt het rechtstreeks." },
   kindstop: { q: "Kan ik een afspraak van mijn kind afzeggen?", a: "Ja. Bij Meekijken kun je elke afspraak van je kind annuleren. De ouder krijgt meteen bericht." },
-  kindleeftijd: { q: "Vanaf welke leeftijd mag mijn kind oppassen?", a: "Vanaf 13 jaar via jouw uitnodiging. Onder de 16 keur jij het account goed. Oppassen kan dan tot 22.00 uur, of tot een vroegere tijd die jij kiest. Vanaf 16 mag je kind zich ook zelf aanmelden en kun jij via je uitnodiging meekijken." },
+  kindleeftijd: { q: "Vanaf welke leeftijd mag mijn kind oppassen?", a: "Vanaf 13 jaar via jouw uitnodiging. Onder de 16 keur jij het account goed. We adviseren dan tot 22.00 uur, maar jullie kiezen zelf de eindtijd, ook per oppasdienst. Vanaf 16 mag je kind zich ook zelf aanmelden en kun jij via je uitnodiging meekijken." },
 };
 const FAQ: Record<Role | "alle", (keyof typeof FAQ_DATA)[]> = {
   alle: ["kosten", "bijdrage", "gegevens", "leeftijd", "pauze"],

@@ -195,9 +195,10 @@ export class Engine {
     const w = await this.svc<Json>("svc_cron_work", { p_now: now.toISOString() });
     const names: Record<string, string> = w.names ?? {};
     for (const b of w.reminders ?? []) {
-      await this.notify([b.parent_id], msg.herinnering(b.date, b.start_time, b.end_time, names[b.sitter_id]),
+      const end = await this.svc<string | null>("svc_booking_end", { p_booking: b.id }) ?? b.end_time;
+      await this.notify([b.parent_id], msg.herinnering(b.date, b.start_time, end, names[b.sitter_id]),
         { bookingId: b.id, dedupe: `herinnering:${b.id}` }, now);
-      await this.notify([b.sitter_id], msg.herinnering(b.date, b.start_time, b.end_time, names[b.parent_id]),
+      await this.notify([b.sitter_id], msg.herinnering(b.date, b.start_time, end, names[b.parent_id]),
         { bookingId: b.id, dedupe: `herinnering:${b.id}` }, now);
     }
     for (const b of w.feedback ?? []) {
@@ -242,6 +243,12 @@ export class Engine {
     }
   }
 
+  /** Het verzoek met de eindtijd die deze oppas heeft gekozen. */
+  private async withShiftEnd<T extends { end_time: string }>(r: T, requestId: string, sitterId: string): Promise<T> {
+    const end = await this.svc<string | null>("svc_shift_end", { p_request: requestId, p_sitter: sitterId });
+    return end ? { ...r, end_time: end } : r;
+  }
+
   private async handle(type: string, p: Json, now: Date) {
     switch (type) {
       case "request_created": {
@@ -280,7 +287,7 @@ export class Engine {
         if (p.answer !== "interesse") return;
         const ctx = await this.svc<Json>("svc_booking_context", { p_request: p.request_id, p_booking: null });
         const r = ctx.request;
-        await this.notify([r.parent_id], msg.nieuweReactie(r, ctx.names[p.sitter_id]), {
+        await this.notify([r.parent_id], msg.nieuweReactie(r, ctx.names[p.sitter_id], (await this.withShiftEnd(r, r.id, p.sitter_id)).end_time), {
           urgent: r.is_urgent, requestId: r.id, dedupe: `reactie:${r.id}:${p.sitter_id}`,
         }, now);
         return;
@@ -288,26 +295,28 @@ export class Engine {
       case "booking_proposed": {
         const ctx = await this.svc<Json>("svc_booking_context", { p_request: p.request_id, p_booking: null });
         const r = ctx.request;
+        const own = await this.withShiftEnd(r, r.id, p.sitter_id);
         const mine = (ctx.bookings as Json[]).filter((b) => b.sitter_id === p.sitter_id && b.status === "voorgesteld");
         const stamp = mine.map((b) => b.id).sort().join(",").slice(0, 80);
-        await this.notify([p.sitter_id], msg.gekozen(r, mine.length), {
+        await this.notify([p.sitter_id], msg.gekozen(own, mine.length), {
           urgent: r.is_urgent, escalateAfterMinutes: r.escalate_after_minutes, requestId: r.id,
-          dedupe: `gekozen:${stamp}`, guardianCopy: (child) => msg.gekozenKopie(r, child),
+          dedupe: `gekozen:${stamp}`, guardianCopy: (child) => msg.gekozenKopie(own, child),
         }, now);
         return;
       }
       case "booking_confirmed": {
         const ctx = await this.svc<Json>("svc_booking_context", { p_request: p.request_id, p_booking: null });
         const r = ctx.request;
+        const own = await this.withShiftEnd(r, r.id, p.sitter_id);
         const sitter = (await this.recipients([p.sitter_id])).get(p.sitter_id);
         const stamp = (ctx.bookings as Json[]).filter((b) => b.sitter_id === p.sitter_id && b.status === "bevestigd")
           .map((b) => b.id).sort().join(",").slice(0, 80);
-        await this.notify([r.parent_id], msg.bevestigd(r, ctx.names[p.sitter_id]), {
+        await this.notify([r.parent_id], msg.bevestigd(own, ctx.names[p.sitter_id]), {
           urgent: r.is_urgent, requestId: r.id, dedupe: `bevestigd:${stamp}`,
         }, now);
         if (sitter?.guardian_ids.length) {
           // De oppas zelf krijgt hier geen bericht (die bevestigde net), de ouder van een tiener wel.
-          await this.notify(sitter.guardian_ids, msg.bevestigdKopie(r, sitter.first_name), {
+          await this.notify(sitter.guardian_ids, msg.bevestigdKopie(own, sitter.first_name), {
             requestId: r.id, dedupe: `kopie_bevestigd:${stamp}`, isCopy: true,
           }, now);
         }

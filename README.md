@@ -42,7 +42,7 @@ De tests draaien het echte migratiebestand in PGlite, met een klein shim-bestand
 Keuzes die ik heb gemaakt (makkelijk aan te passen):
 - "Kopie van elke uitnodiging en bevestiging" aan de ouder van een tiener = wanneer de tiener **gekozen** wordt en wanneer die **bevestigt** (niet bij elk nieuw verzoek; dat zou veel meldingen geven).
 - Vrijdag- en zaterdagavond tellen als weekend voor de eindtijd van tieners.
-- Oppassen kan vanaf 13 jaar. Onder de 16 kan dat uiterlijk tot 22:00, of tot de vroegere tijd die de ouder instelt (`teenEnd` in `matching.ts`). Vanaf 16 bepaalt de oppas zelf de eindtijd, ook als een ouder meekijkt. Besluit van Bauke; ruimer dan de werktijden die de Rijksoverheid voor 13 tot en met 15 jaar noemt.
+- Oppassen kan vanaf 13 jaar. Onder de 16 is 22:00 een advies (`TEEN_ADVICE`), geen grens. Ouder en kind kiezen een vaste gezinstijd. Loopt een verzoek langer door, dan krijgt de oppas het toch en ziet de vragende ouder tot hoe laat het kan. De oppas, en onder de 16 ook de ouder, stelt dat per oppasdienst in (`set_shift_end`); later dan de gezinstijd kan alleen de ouder. Vanaf 16 bepaalt de oppas zelf de eindtijd. Besluit van Bauke; het advies is ruimer dan de werktijden die de Rijksoverheid voor 13 tot en met 15 jaar noemt.
 - Spoed staat automatisch aan als het verzoek binnen 24 uur begint; de ouder kan het uitzetten.
 - Het adres wordt gedeeld zodra de oppas bevestigt (de ouder heeft de oppas zelf gekozen).
 - De beheerder ziet geen telefoon, e-mail of huisnummer van leden.
