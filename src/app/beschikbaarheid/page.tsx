@@ -1,4 +1,5 @@
 "use client";
+import { teenEnd } from "@/lib/domain/matching";
 import { useEffect, useState } from "react";
 import { useApp, useRpc } from "@/components/AppProvider";
 import { Gate } from "@/components/Gate";
@@ -80,8 +81,7 @@ function Editor() {
   return (
     <Page title="Beschikbaarheid" back="/">
       <p className="px-1 text-sm text-ink-soft">Tik de momenten aan waarop je meestal kunt. Je krijgt alleen meldingen voor verzoeken die helemaal binnen deze tijden vallen.</p>
-      {limits && <p className="card border-sky/25 bg-sky/10 text-sm">Je ouder/verzorger heeft ingesteld: doordeweeks tot <strong>{limits.max_end_weekday.slice(0, 5)}</strong>, vrijdag en zaterdag tot <strong>{limits.max_end_weekend.slice(0, 5)}</strong>.</p>}
-      {me.age < 16 && <p className="card border-sky/25 bg-sky/10 text-sm">Tot je 16 bent, krijg je alleen verzoeken die op maandag tot en met vrijdag uiterlijk om <strong>19.00 uur</strong> eindigen, en in het weekend uiterlijk om <strong>20.00 uur</strong>. Dat zijn de wettelijke tijden.</p>}
+      {limits && me.age < 16 && <p className="card border-sky/25 bg-sky/10 text-sm">Je ouder/verzorger heeft ingesteld: doordeweeks tot <strong>{teenEnd(limits.max_end_weekday)}</strong>, vrijdag en zaterdag tot <strong>{teenEnd(limits.max_end_weekend)}</strong>.</p>}
 
       <div className="card overflow-x-auto p-3">
         <table className="w-full border-separate border-spacing-1 text-center text-xs">
